@@ -92,5 +92,13 @@ API: http://localhost:8000 · UI: http://localhost:8080
 | `AUTH_REQUIRED` | `false` allows anonymous API calls as the demo coordinator; `true` requires JWT |
 | `JWT_SECRET` | Sign tokens (change before any shared environment) |
 | `DEMO_PASSWORD` | Seeded users: admin / coordinator / analyst / viewer `@reroute.ai` |
+| `VITE_API_BASE_URL` | Frontend only. Empty locally; Render API origin on Vercel |
+| `SEED_ON_START` | `true` on Render so the first boot seeds demo data |
+| `CORS_ORIGINS` | Comma-separated browser origins allowed to call the API |
+| `CORS_ORIGIN_REGEX` | Extra origin pattern (default allows `*.vercel.app`) |
+
+## Deploy (Vercel + Render)
+
+Frontend on Vercel, API on Render. Step-by-step: **[DEPLOY.md](DEPLOY.md)**.
 
 See `ARCHITECTURE.md` and `IMPLEMENTATION_PLAN.md`.

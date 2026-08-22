@@ -1,0 +1,53 @@
+# Render Blueprint — API + Postgres
+# https://render.com/docs/blueprint-spec
+#
+# After first deploy, copy the API URL into the Vercel env var VITE_API_BASE_URL
+# and set CORS_ORIGINS here to your Vercel origin (preview URLs are allowed by regex).
+
+databases:
+  - name: reroute-db
+    plan: free
+    databaseName: reroute_db
+    user: reroute
+
+services:
+  - type: web
+    name: reroute-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: APP_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: INFO
+      - key: SEED_ON_START
+        value: "true"
+      - key: AUTH_REQUIRED
+        value: "false"
+      - key: DATA_SOURCE
+        value: synthetic
+      - key: LLM_PROVIDER
+        value: none
+      - key: CORS_ORIGIN_REGEX
+        value: "https://([a-z0-9-]+\\.)*vercel\\.app"
+      - key: CORS_ORIGINS
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DEMO_PASSWORD
+        generateValue: false
+        value: RerouteDemo!2026
+      - key: DATABASE_URL
+        fromDatabase:
+          name: reroute-db
+          property: connectionString
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
