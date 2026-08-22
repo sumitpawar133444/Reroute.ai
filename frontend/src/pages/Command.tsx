@@ -63,7 +63,7 @@ export function CommandPage({
           ))}
         </div>
       </Card>
-      {busy && <Card title="Reading network state"><Skeleton rows={3} /></Card>}
+          {busy && <Card title="Reading network state"><Skeleton rows={3} variant="lines" /></Card>}
       {error && <ErrorState title="Unable to answer" reason={error} onRetry={() => query && run(query)} />}
       {answer && !busy && (
         <>

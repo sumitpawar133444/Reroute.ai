@@ -23,6 +23,7 @@ def test_dashboard_health_and_audit_list(session):
         assert "network_health_pct" in dash
         assert 0 <= dash["network_health_pct"] <= 100
         assert dash["events_processed"] >= 0
+        assert dash.get("last_sync")
         incidents = client.get("/api/incidents").json()
         assert isinstance(incidents, list)
         warehouses = client.get("/api/warehouses").json()

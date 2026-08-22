@@ -18,7 +18,13 @@ function linkStyle(from: { x: number; y: number }, to: { x: number; y: number })
   };
 }
 
-export function NetworkPage({ onOpen }: { onOpen: (id: string) => void }) {
+export function NetworkPage({
+  onOpen,
+  focusLocation,
+}: {
+  onOpen: (id: string) => void;
+  focusLocation?: string;
+}) {
   const [data, setData] = useState<NetworkSnapshot | null>(null);
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [error, setError] = useState("");
@@ -32,6 +38,12 @@ export function NetworkPage({ onOpen }: { onOpen: (id: string) => void }) {
       })
       .catch((err: Error) => setError(err.message));
   }, []);
+
+  useEffect(() => {
+    if (!data || !focusLocation) return;
+    const node = data.nodes.find((row) => row.location.toLowerCase() === focusLocation.toLowerCase());
+    if (node) setSelected(node);
+  }, [data, focusLocation]);
 
   const byLocation = useMemo(() => Object.fromEntries((data?.nodes || []).map((row) => [row.location, row])), [data]);
 
@@ -47,7 +59,6 @@ export function NetworkPage({ onOpen }: { onOpen: (id: string) => void }) {
           <h1>Network</h1>
           <p className="sub">Asia → Singapore → Middle East / Europe. Node state is computed from delayed/blocked shipments and open incidents.</p>
         </div>
-        <span className="demo-chip">Simulation</span>
       </div>
       <div className="kpis">
         <Kpi label="Nodes" value={data.nodes.length} />

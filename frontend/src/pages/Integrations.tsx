@@ -51,7 +51,6 @@ export function IntegrationsPage() {
           <h1>Integrations</h1>
           <p className="sub">This control tower orchestrates decisions above ERP/WMS/TMS. Connectors here are sandbox adapters.</p>
         </div>
-        <span className="demo-chip">Demo environment</span>
       </div>
       <Card title="Data health" eyebrow="Record availability — completeness percentages are omitted">
         <div className="metric-row"><span>Shipment data</span><strong>Catalog API</strong></div>

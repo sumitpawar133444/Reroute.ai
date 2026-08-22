@@ -1,9 +1,11 @@
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
-from app.models import Approval, AuditEvent, Customer, Incident, Order, Shipment
+from app.models import Approval, AuditEvent, Connector, Customer, Incident, Order, Shipment, User
 from app.models.enums import ApprovalStatus, IncidentStatus, OrderStatus, Severity, ShipmentStatus
 from app.schemas.ops import DashboardResponse
 
@@ -27,7 +29,7 @@ CORRIDOR = "Asia → Singapore → Middle East / Europe"
 
 
 @router.get("", response_model=DashboardResponse)
-def get_dashboard(db: Session = Depends(get_db)) -> DashboardResponse:
+def get_dashboard(db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> DashboardResponse:
     incidents = list(db.scalars(select(Incident)))
     active = [row for row in incidents if row.status in ACTIVE_STATUSES]
     delayed = db.scalar(
@@ -56,6 +58,18 @@ def get_dashboard(db: Session = Depends(get_db)) -> DashboardResponse:
     moving = int(in_transit) + int(delayed)
     delay_ratio = (int(delayed) / moving) if moving else 0.0
     health = 100.0 - min(100.0, delay_ratio * 45 + critical * 8 + int(pending) * 2)
+    last_connector = db.scalar(
+        select(func.max(Connector.last_heartbeat)).where(Connector.org_id == user.org_id)
+    )
+    last_audit = db.scalar(
+        select(func.max(AuditEvent.timestamp)).where(AuditEvent.org_id == user.org_id)
+    )
+    stamps = []
+    for value in (last_connector, last_audit):
+        if value is None:
+            continue
+        stamps.append(value if value.tzinfo else value.replace(tzinfo=timezone.utc))
+    last_sync = max(stamps) if stamps else datetime.now(timezone.utc)
     return DashboardResponse(
         active_incidents=len(active),
         critical_incidents=critical,
@@ -71,4 +85,5 @@ def get_dashboard(db: Session = Depends(get_db)) -> DashboardResponse:
         network_health_pct=int(round(max(0.0, health))),
         events_processed=int(events_processed),
         executed_incidents=executed,
+        last_sync=last_sync,
     )

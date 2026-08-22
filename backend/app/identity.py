@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -93,6 +95,7 @@ def ensure_identity(session: Session) -> Organization:
         )
         session.flush()
     if session.scalar(select(func.count()).select_from(Connector)) == 0:
+        now = datetime.now(timezone.utc)
         session.add_all(
             [
                 Connector(
@@ -103,10 +106,16 @@ def ensure_identity(session: Session) -> Organization:
                     status=ConnectorStatus.SANDBOX.value,
                     capabilities=list(capabilities),
                     notes=notes,
+                    last_heartbeat=now,
                 )
                 for connector_id, provider, display_name, capabilities, notes in DEMO_CONNECTORS
             ]
         )
+        session.flush()
+    else:
+        now = datetime.now(timezone.utc)
+        for connector in session.scalars(select(Connector).where(Connector.last_heartbeat.is_(None))):
+            connector.last_heartbeat = now
         session.flush()
     return org
 

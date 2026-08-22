@@ -102,7 +102,7 @@ export function ApprovalsPage({
                 disabled={!allowed || busy !== ""}
                 onClick={() => {
                   setBusy("Executing reroute…");
-                  onApprove(row.approval_id).then(load).catch(() => undefined).finally(() => setBusy(""));
+                  onApprove(row.approval_id).catch(() => undefined).finally(() => setBusy(""));
                 }}
               >
                 Approve AI plan
@@ -114,7 +114,7 @@ export function ApprovalsPage({
               <button
                 className="btn danger"
                 disabled={!allowed}
-                onClick={() => onReject(row.approval_id).then(load)}
+                onClick={() => onReject(row.approval_id).catch(() => undefined)}
               >
                 Reject
               </button>

@@ -1,6 +1,7 @@
 export type View =
   | "overview"
   | "analytics"
+  | "alerts"
   | "incidents"
   | "shipments"
   | "network"
