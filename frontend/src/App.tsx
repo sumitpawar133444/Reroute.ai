@@ -95,8 +95,8 @@ export function App() {
   if (path === "/" || path === "") {
     return (
       <LandingPage
-        onOpenApp={() => navigate("/app")}
-        onOpenSimulation={() => navigate("/app?view=simulate")}
+        onOpenApp={() => navigate("/app?auth=login")}
+        onOpenSimulation={() => navigate("/app?view=simulate&auth=login")}
       />
     );
   }
@@ -108,6 +108,8 @@ function ControlTowerApp({ onLeave }: { onLeave: () => void }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [ready, setReady] = useState(false);
   const [bootError, setBootError] = useState("");
+  const searchParams = new URLSearchParams(window.location.search);
+  const forceLogin = searchParams.get("auth") === "login";
   const [view, setView] = useState<View>(() => viewFromSearch(window.location.search));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [toast, setToast] = useState("");
@@ -119,6 +121,12 @@ function ControlTowerApp({ onLeave }: { onLeave: () => void }) {
   const [unread, setUnread] = useState(0);
 
   useEffect(() => {
+    if (forceLogin) {
+      setToken(null);
+      setReady(true);
+      return;
+    }
+
     getMe()
       .then(setUser)
       .catch(() => {
@@ -126,7 +134,7 @@ function ControlTowerApp({ onLeave }: { onLeave: () => void }) {
         setBootError("");
       })
       .finally(() => setReady(true));
-  }, []);
+  }, [forceLogin]);
 
   const refreshStatus = () => {
     getDashboard().then(setDashboard).catch(() => undefined);
