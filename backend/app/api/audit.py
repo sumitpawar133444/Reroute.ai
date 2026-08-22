@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
 from app.errors import AppError
-from app.models import AuditEvent, Incident
+from app.models import AuditEvent, Incident, User
 from app.schemas import AuditEventSchema
 
 router = APIRouter(tags=["audit"], dependencies=[Depends(get_current_user)])
@@ -17,8 +17,9 @@ def list_audit_events(
     action: str | None = Query(default=None),
     tool: str | None = Query(default=None),
     db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ) -> list[AuditEventSchema]:
-    stmt = select(AuditEvent)
+    stmt = select(AuditEvent).where(AuditEvent.org_id == user.org_id)
     if incident_id:
         stmt = stmt.where(AuditEvent.incident_id == incident_id)
     if actor:
@@ -32,14 +33,24 @@ def list_audit_events(
 
 
 @router.get("/api/audit/{incident_id}", response_model=list[AuditEventSchema])
-def list_audit(incident_id: str, db: Session = Depends(get_db)) -> list[AuditEventSchema]:
-    incident = db.get(Incident, incident_id)
+def list_audit(
+    incident_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[AuditEventSchema]:
+    incident = db.scalar(
+        select(Incident).where(
+            Incident.incident_id == incident_id, Incident.org_id == user.org_id
+        )
+    )
     if incident is None:
         raise AppError("NOT_FOUND", f"Incident {incident_id} not found", 404)
     rows = list(
         db.scalars(
             select(AuditEvent)
-            .where(AuditEvent.incident_id == incident_id)
+            .where(
+                AuditEvent.incident_id == incident_id, AuditEvent.org_id == user.org_id
+            )
             .order_by(AuditEvent.timestamp.asc())
         )
     )

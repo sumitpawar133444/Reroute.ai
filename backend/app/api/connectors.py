@@ -25,9 +25,17 @@ class ConnectorOut(BaseModel):
 
 
 @router.get("", response_model=list[ConnectorOut])
-def list_connectors(_user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> list[ConnectorOut]:
+def list_connectors(
+    _user: User = Depends(get_current_user), db: Session = Depends(get_db)
+) -> list[ConnectorOut]:
     ensure_identity(db)
-    rows = list(db.scalars(select(Connector).order_by(Connector.connector_id)))
+    rows = list(
+        db.scalars(
+            select(Connector)
+            .where(Connector.org_id == _user.org_id)
+            .order_by(Connector.connector_id)
+        )
+    )
     return [ConnectorOut.model_validate(row, from_attributes=True) for row in rows]
 
 
@@ -37,7 +45,11 @@ def get_connector(
     _user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> ConnectorOut:
-    row = db.get(Connector, connector_id)
+    row = db.scalar(
+        select(Connector).where(
+            Connector.connector_id == connector_id, Connector.org_id == _user.org_id
+        )
+    )
     if row is None:
         raise AppError("NOT_FOUND", f"Connector {connector_id} not found", 404)
     return ConnectorOut.model_validate(row, from_attributes=True)

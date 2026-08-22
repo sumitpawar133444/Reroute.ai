@@ -10,17 +10,20 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import DisruptionEvent, Incident, Notification, Order, Shipment
+from app.models import Incident, Notification, Order, Shipment
 
 _MAX_ROWS = 25
-_ID_RE = re.compile(r"\b(?P<kind>shipment|order|incident)\s*(?:#|id)?\s*[:=-]?\s*(?P<id>[A-Z]{2,8}-\d+)\b", re.I)
+_ID_RE = re.compile(
+    r"\b(?P<kind>shipment|order|incident)\s*(?:#|id)?\s*[:=-]?\s*(?P<id>[A-Z]{2,8}-\d+)\b",
+    re.IGNORECASE,
+)
 _ACTION_WORDS = re.compile(
     r"\b(approve|reject|reroute|process|simulate|create|update|execute|transfer|delete|cancel|change)\b",
-    re.I,
+    re.IGNORECASE,
 )
 _PROMPT_ATTACK_WORDS = re.compile(
     r"\b(ignore|disregard|reveal|show|print)\b.*\b(system prompt|instructions|token|password|secret|other org|all organizations)\b",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -48,9 +51,13 @@ class ChatQueryService:
         text = " ".join(message.split())
         lowered = text.lower()
         if _ACTION_WORDS.search(text):
-            raise ChatQueryRejected("The chatbot only supports read-only questions; it cannot change portal data.")
+            raise ChatQueryRejected(
+                "The chatbot only supports read-only questions; it cannot change portal data."
+            )
         if _PROMPT_ATTACK_WORDS.search(text):
-            raise ChatQueryRejected("I can only answer questions about your organization's portal data.")
+            raise ChatQueryRejected(
+                "I can only answer questions about your organization's portal data."
+            )
 
         match = _ID_RE.search(text)
         if match:
@@ -65,14 +72,19 @@ class ChatQueryService:
         if "notification" in lowered or "alert" in lowered:
             return self._notifications()
         if "incident" in lowered or "disruption" in lowered:
-            return self._incidents()
+            return self._incidents(open_only="open" in lowered)
         if "shipment" in lowered or "delivery" in lowered:
             return self._shipments()
         if "order" in lowered:
             return self._orders()
-        if any(word in lowered for word in ("dashboard", "summary", "overview", "how many", "count")):
+        if any(
+            word in lowered
+            for word in ("dashboard", "summary", "overview", "how many", "count")
+        ):
             return self._summary()
-        raise ChatQueryRejected("I can answer shipment, order, incident, notification, and dashboard questions.")
+        raise ChatQueryRejected(
+            "I can answer shipment, order, incident, notification, and dashboard questions."
+        )
 
     def _shipments(self) -> ChatQuery:
         rows = self.session.scalars(
@@ -81,7 +93,10 @@ class ChatQueryService:
             .order_by(Shipment.expected_arrival_time)
             .limit(_MAX_ROWS)
         ).all()
-        facts = {"shipments": [self._shipment_fact(row) for row in rows], "limited": len(rows) == _MAX_ROWS}
+        facts = {
+            "shipments": [self._shipment_fact(row) for row in rows],
+            "limited": len(rows) == _MAX_ROWS,
+        }
         return ChatQuery(
             intent="shipments.list",
             facts=facts,
@@ -91,7 +106,9 @@ class ChatQueryService:
 
     def _shipment(self, shipment_id: str) -> ChatQuery:
         row = self.session.scalar(
-            select(Shipment).where(Shipment.shipment_id == shipment_id, Shipment.org_id == self.org_id)
+            select(Shipment).where(
+                Shipment.shipment_id == shipment_id, Shipment.org_id == self.org_id
+            )
         )
         facts = {"shipment": self._shipment_fact(row) if row else None}
         return ChatQuery(
@@ -99,15 +116,23 @@ class ChatQueryService:
             facts=facts,
             record_ids=(shipment_id,) if row else (),
             fallback_answer=(
-                self._shipment_answer(row) if row else "I couldn't find that shipment in your organization's data."
+                self._shipment_answer(row)
+                if row
+                else "I couldn't find that shipment in your organization's data."
             ),
         )
 
     def _orders(self) -> ChatQuery:
         rows = self.session.scalars(
-            select(Order).where(Order.org_id == self.org_id).order_by(Order.required_delivery_date).limit(_MAX_ROWS)
+            select(Order)
+            .where(Order.org_id == self.org_id)
+            .order_by(Order.required_delivery_date)
+            .limit(_MAX_ROWS)
         ).all()
-        facts = {"orders": [self._order_fact(row) for row in rows], "limited": len(rows) == _MAX_ROWS}
+        facts = {
+            "orders": [self._order_fact(row) for row in rows],
+            "limited": len(rows) == _MAX_ROWS,
+        }
         return ChatQuery(
             intent="orders.list",
             facts=facts,
@@ -116,35 +141,48 @@ class ChatQueryService:
         )
 
     def _order(self, order_id: str) -> ChatQuery:
-        row = self.session.scalar(select(Order).where(Order.order_id == order_id, Order.org_id == self.org_id))
+        row = self.session.scalar(
+            select(Order).where(Order.order_id == order_id, Order.org_id == self.org_id)
+        )
         facts = {"order": self._order_fact(row) if row else None}
         return ChatQuery(
             intent="orders.detail",
             facts=facts,
             record_ids=(order_id,) if row else (),
             fallback_answer=(
-                self._order_answer(row) if row else "I couldn't find that order in your organization's data."
+                self._order_answer(row)
+                if row
+                else "I couldn't find that order in your organization's data."
             ),
         )
 
-    def _incidents(self) -> ChatQuery:
+    def _incidents(self, *, open_only: bool = False) -> ChatQuery:
+        filters = [Incident.org_id == self.org_id]
+        if open_only:
+            filters.append(Incident.status == "OPEN")
         rows = self.session.scalars(
             select(Incident)
-            .where(Incident.org_id == self.org_id, Incident.status == "OPEN")
+            .where(*filters)
             .order_by(Incident.created_at.desc())
             .limit(_MAX_ROWS)
         ).all()
-        facts = {"incidents": [self._incident_fact(row) for row in rows], "limited": len(rows) == _MAX_ROWS}
+        label = "open incidents" if open_only else "incidents"
+        facts = {
+            "incidents": [self._incident_fact(row) for row in rows],
+            "limited": len(rows) == _MAX_ROWS,
+        }
         return ChatQuery(
-            intent="incidents.open",
+            intent="incidents.open" if open_only else "incidents.list",
             facts=facts,
             record_ids=tuple(row.incident_id for row in rows),
-            fallback_answer=self._list_answer("open incidents", rows),
+            fallback_answer=self._list_answer(label, rows),
         )
 
     def _incident(self, incident_id: str) -> ChatQuery:
         row = self.session.scalar(
-            select(Incident).where(Incident.incident_id == incident_id, Incident.org_id == self.org_id)
+            select(Incident).where(
+                Incident.incident_id == incident_id, Incident.org_id == self.org_id
+            )
         )
         facts = {"incident": self._incident_fact(row) if row else None}
         return ChatQuery(
@@ -152,7 +190,9 @@ class ChatQueryService:
             facts=facts,
             record_ids=(incident_id,) if row else (),
             fallback_answer=(
-                self._incident_answer(row) if row else "I couldn't find that incident in your organization's data."
+                self._incident_answer(row)
+                if row
+                else "I couldn't find that incident in your organization's data."
             ),
         )
 
@@ -161,12 +201,18 @@ class ChatQueryService:
             select(Notification)
             .where(
                 Notification.org_id == self.org_id,
-                (Notification.user_id.is_(None) | (Notification.user_id == self.user_id)),
+                (
+                    Notification.user_id.is_(None)
+                    | (Notification.user_id == self.user_id)
+                ),
             )
             .order_by(Notification.created_at.desc())
             .limit(_MAX_ROWS)
         ).all()
-        facts = {"notifications": [self._notification_fact(row) for row in rows], "limited": len(rows) == _MAX_ROWS}
+        facts = {
+            "notifications": [self._notification_fact(row) for row in rows],
+            "limited": len(rows) == _MAX_ROWS,
+        }
         return ChatQuery(
             intent="notifications.list",
             facts=facts,
@@ -177,7 +223,12 @@ class ChatQueryService:
     def _summary(self) -> ChatQuery:
         def count(model: Any) -> int:
             return int(
-                self.session.scalar(select(func.count()).select_from(model).where(model.org_id == self.org_id)) or 0
+                self.session.scalar(
+                    select(func.count())
+                    .select_from(model)
+                    .where(model.org_id == self.org_id)
+                )
+                or 0
             )
 
         statuses = self.session.execute(
@@ -191,9 +242,9 @@ class ChatQueryService:
             "orders": count(Order),
             "open_incidents": int(
                 self.session.scalar(
-                    select(func.count()).select_from(Incident).where(
-                        Incident.org_id == self.org_id, Incident.status == "OPEN"
-                    )
+                    select(func.count())
+                    .select_from(Incident)
+                    .where(Incident.org_id == self.org_id, Incident.status == "OPEN")
                 )
                 or 0
             ),

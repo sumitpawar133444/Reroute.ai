@@ -4,20 +4,31 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import can_operate, get_current_user, get_db
 from app.api.presenters import incident_detail, incident_schema
-from app.models import Incident
+from app.errors import AppError
+from app.models import Incident, User
 from app.schemas import IncidentSchema
 from app.schemas.ops import IncidentCreateRequest, IncidentDetailResponse
-from app.services import ingest_disruption, process_disruption, process_incident
 from app.services import get_incident as load_incident
-from app.errors import AppError
+from app.services import ingest_disruption, process_disruption, process_incident
 
-router = APIRouter(prefix="/api/incidents", tags=["incidents"], dependencies=[Depends(get_current_user)])
+router = APIRouter(
+    prefix="/api/incidents",
+    tags=["incidents"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 @router.get("", response_model=list[IncidentSchema])
-def list_incidents(db: Session = Depends(get_db)) -> list[IncidentSchema]:
+def list_incidents(
+    user: User = Depends(get_current_user), db: Session = Depends(get_db)
+) -> list[IncidentSchema]:
     rows = list(
-        db.scalars(select(Incident).options(joinedload(Incident.event)).order_by(Incident.created_at.desc())).unique()
+        db.scalars(
+            select(Incident)
+            .where(Incident.org_id == user.org_id)
+            .options(joinedload(Incident.event))
+            .order_by(Incident.created_at.desc())
+        ).unique()
     )
     return [incident_schema(row) for row in rows]
 
@@ -29,9 +40,35 @@ def create_incident(
     _operator=Depends(can_operate),
 ) -> IncidentDetailResponse:
     if payload.event_id:
+        event = db.scalar(
+            select(Incident).where(
+                Incident.event_id == payload.event_id,
+                Incident.org_id == _operator.org_id,
+            )
+        )
+        if event is not None:
+            incident = process_disruption(db, payload.event_id)
+            return incident_detail(load_incident(db, incident.incident_id))
+        from app.models import DisruptionEvent
+
+        if (
+            db.scalar(
+                select(DisruptionEvent).where(
+                    DisruptionEvent.event_id == payload.event_id,
+                    DisruptionEvent.org_id == _operator.org_id,
+                )
+            )
+            is None
+        ):
+            raise AppError("NOT_FOUND", f"Disruption {payload.event_id} not found", 404)
         incident = process_disruption(db, payload.event_id)
         return incident_detail(load_incident(db, incident.incident_id))
-    if not (payload.event_type and payload.location and payload.description and payload.expected_duration_hours):
+    if not (
+        payload.event_type
+        and payload.location
+        and payload.description
+        and payload.expected_duration_hours
+    ):
         raise AppError(
             "INVALID_INCIDENT",
             "Provide event_id or a full disruption payload (event_type, location, description, expected_duration_hours)",
@@ -51,7 +88,18 @@ def create_incident(
 
 
 @router.get("/{incident_id}", response_model=IncidentDetailResponse)
-def get_incident(incident_id: str, db: Session = Depends(get_db)) -> IncidentDetailResponse:
+def get_incident(
+    incident_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> IncidentDetailResponse:
+    incident = db.scalar(
+        select(Incident).where(
+            Incident.incident_id == incident_id, Incident.org_id == user.org_id
+        )
+    )
+    if incident is None:
+        raise AppError("NOT_FOUND", f"Incident {incident_id} not found", 404)
     return incident_detail(load_incident(db, incident_id))
 
 
@@ -61,5 +109,14 @@ def process_existing_incident(
     db: Session = Depends(get_db),
     _operator=Depends(can_operate),
 ) -> IncidentDetailResponse:
+    if (
+        db.scalar(
+            select(Incident).where(
+                Incident.incident_id == incident_id, Incident.org_id == _operator.org_id
+            )
+        )
+        is None
+    ):
+        raise AppError("NOT_FOUND", f"Incident {incident_id} not found", 404)
     incident = process_incident(db, incident_id)
     return incident_detail(load_incident(db, incident.incident_id))
