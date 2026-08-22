@@ -30,50 +30,18 @@ import { RecommendationsPage } from "./pages/Recommendations";
 import { ShipmentsPage } from "./pages/Shipments";
 import { SimulationPage } from "./pages/Simulation";
 import "./styles.css";
-import type { View } from "./types";
 
-const NAV: { group: string; items: { id: View; label: string }[] }[] = [
-  {
-    group: "Control tower",
-    items: [
-      { id: "overview", label: "Overview" },
-      { id: "incidents", label: "Incidents" },
-      { id: "shipments", label: "Shipments" },
-      { id: "network", label: "Network" },
-      { id: "inventory", label: "Inventory" },
-    ],
-  },
-  {
-    group: "AI",
-    items: [
-      { id: "command", label: "AI Command Center" },
-      { id: "recommendations", label: "Recommendations" },
-      { id: "simulate", label: "What-If Simulation" },
-    ],
-  },
-  {
-    group: "Operations",
-    items: [
-      { id: "approvals", label: "Approvals" },
-      { id: "execution", label: "Execution" },
-      { id: "audit", label: "Audit Trail" },
-    ],
-  },
-  {
-    group: "Platform",
-    items: [
-      { id: "integrations", label: "Integrations" },
-      { id: "policies", label: "Policies" },
-      { id: "settings", label: "Settings" },
-    ],
-  },
-];
+type View = "dashboard" | "incidents" | "approvals" | "simulate" | "network" | "connectors" | "settings";
 
-export function App() {
+function money(value: number) {
+  return `$${Math.round(value).toLocaleString()}`;
+}
+
+function ControlTowerApp() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [ready, setReady] = useState(false);
   const [bootError, setBootError] = useState("");
-  const [view, setView] = useState<View>("overview");
+  const [view, setView] = useState<View>("dashboard");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [toast, setToast] = useState("");
   const [toastOk, setToastOk] = useState(false);
