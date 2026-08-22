@@ -144,6 +144,8 @@ class IncidentSchema(ORMModel):
     sla_at_risk: int
     explanation: Optional[str] = None
     created_at: datetime
+    location: Optional[str] = None
+    event_type: Optional[str] = None
 
 
 class DecisionSchema(ORMModel):

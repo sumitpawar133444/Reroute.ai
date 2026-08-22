@@ -1,9 +1,9 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import can_operate, get_current_user, get_db
-from app.api.presenters import incident_detail
+from app.api.presenters import incident_detail, incident_schema
 from app.models import Incident
 from app.schemas import IncidentSchema
 from app.schemas.ops import IncidentCreateRequest, IncidentDetailResponse
@@ -16,8 +16,10 @@ router = APIRouter(prefix="/api/incidents", tags=["incidents"], dependencies=[De
 
 @router.get("", response_model=list[IncidentSchema])
 def list_incidents(db: Session = Depends(get_db)) -> list[IncidentSchema]:
-    rows = list(db.scalars(select(Incident).order_by(Incident.created_at.desc())))
-    return [IncidentSchema.model_validate(row) for row in rows]
+    rows = list(
+        db.scalars(select(Incident).options(joinedload(Incident.event)).order_by(Incident.created_at.desc())).unique()
+    )
+    return [incident_schema(row) for row in rows]
 
 
 @router.post("", response_model=IncidentDetailResponse)

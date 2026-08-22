@@ -3,7 +3,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
-from app.models import Approval, Customer, Incident, Order, Shipment
+from app.models import Approval, AuditEvent, Customer, Incident, Order, Shipment
 from app.models.enums import ApprovalStatus, IncidentStatus, OrderStatus, Severity, ShipmentStatus
 from app.schemas.ops import DashboardResponse
 
@@ -50,9 +50,15 @@ def get_dashboard(db: Session = Depends(get_db)) -> DashboardResponse:
     pending = db.scalar(
         select(func.count()).select_from(Approval).where(Approval.status == ApprovalStatus.PENDING.value)
     ) or 0
+    critical = sum(1 for row in active if row.severity == Severity.CRITICAL.value)
+    events_processed = db.scalar(select(func.count()).select_from(AuditEvent)) or 0
+    executed = sum(1 for row in incidents if row.status == IncidentStatus.EXECUTED.value)
+    moving = int(in_transit) + int(delayed)
+    delay_ratio = (int(delayed) / moving) if moving else 0.0
+    health = 100.0 - min(100.0, delay_ratio * 45 + critical * 8 + int(pending) * 2)
     return DashboardResponse(
         active_incidents=len(active),
-        critical_incidents=sum(1 for row in active if row.severity == Severity.CRITICAL.value),
+        critical_incidents=critical,
         shipments_at_risk=int(delayed),
         orders_at_risk=len(at_risk_orders),
         revenue_exposure=round(sum(row.revenue_exposure for row in active), 2),
@@ -62,4 +68,7 @@ def get_dashboard(db: Session = Depends(get_db)) -> DashboardResponse:
         in_transit=int(in_transit),
         delivered_last_90d=int(delivered),
         corridor=CORRIDOR,
+        network_health_pct=int(round(max(0.0, health))),
+        events_processed=int(events_processed),
+        executed_incidents=executed,
     )

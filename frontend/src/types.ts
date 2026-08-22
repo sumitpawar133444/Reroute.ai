@@ -1,0 +1,15 @@
+export type View =
+  | "overview"
+  | "incidents"
+  | "shipments"
+  | "network"
+  | "inventory"
+  | "command"
+  | "recommendations"
+  | "simulate"
+  | "approvals"
+  | "execution"
+  | "audit"
+  | "integrations"
+  | "policies"
+  | "settings";

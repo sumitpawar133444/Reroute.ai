@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import "./landing.css";
 
 type LandingPageProps = {
   onOpenApp: () => void;

@@ -300,19 +300,19 @@
 .landing-network-board { position: relative; min-height: 495px; overflow: hidden; border: 1px solid var(--landing-line); background: #e4e1d6; }
 .landing-network-board::before { position: absolute; inset: 0; opacity: 0.45; background-image: linear-gradient(rgba(16, 43, 46, 0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(16, 43, 46, 0.12) 1px, transparent 1px); background-size: 38px 38px; content: ""; }
 .landing-network-board-label { position: absolute; top: 22px; left: 23px; z-index: 2; color: var(--landing-muted); font-family: "DM Mono", monospace; font-size: 9px; letter-spacing: 0.09em; }
-.network-line { position: absolute; z-index: 1; height: 1px; transform-origin: left center; background: var(--landing-deep); opacity: 0.38; }
-.line-a { top: 35%; left: 18%; width: 58%; transform: rotate(-22deg); }
-.line-b { top: 35%; left: 18%; width: 69%; transform: rotate(14deg); }
-.line-c { top: 64%; left: 18%; width: 56%; transform: rotate(-5deg); }
-.line-d { top: 64%; left: 18%; width: 60%; transform: rotate(26deg); }
-.network-node { position: absolute; z-index: 2; display: flex; align-items: center; gap: 8px; color: var(--landing-deep); font-family: "DM Mono", monospace; font-size: 9px; letter-spacing: 0.04em; text-transform: uppercase; }
-.network-node span { display: block; width: 10px; height: 10px; border: 2px solid var(--landing-deep); border-radius: 50%; background: var(--landing-lime); }
-.network-node-sg { top: 32%; left: 15%; }
-.network-node-sh { top: 15%; left: 40%; }
-.network-node-mu { top: 69%; left: 35%; }
-.network-node-dx { top: 28%; right: 21%; }
-.network-node-ro { top: 14%; right: 7%; }
-.network-node-fr { right: 9%; bottom: 22%; }
+.landing-page .network-line { position: absolute; z-index: 1; height: 1px; transform-origin: left center; background: var(--landing-deep); opacity: 0.38; }
+.landing-page .line-a { top: 35%; left: 18%; width: 58%; transform: rotate(-22deg); }
+.landing-page .line-b { top: 35%; left: 18%; width: 69%; transform: rotate(14deg); }
+.landing-page .line-c { top: 64%; left: 18%; width: 56%; transform: rotate(-5deg); }
+.landing-page .line-d { top: 64%; left: 18%; width: 60%; transform: rotate(26deg); }
+.landing-page .network-node { position: absolute; z-index: 2; display: flex; align-items: center; gap: 8px; color: var(--landing-deep); font-family: "DM Mono", monospace; font-size: 9px; letter-spacing: 0.04em; text-transform: uppercase; }
+.landing-page .network-node span { display: block; width: 10px; height: 10px; border: 2px solid var(--landing-deep); border-radius: 50%; background: var(--landing-lime); }
+.landing-page .network-node-sg { top: 32%; left: 15%; }
+.landing-page .network-node-sh { top: 15%; left: 40%; }
+.landing-page .network-node-mu { top: 69%; left: 35%; }
+.landing-page .network-node-dx { top: 28%; right: 21%; }
+.landing-page .network-node-ro { top: 14%; right: 7%; }
+.landing-page .network-node-fr { right: 9%; bottom: 22%; }
 .network-board-note { position: absolute; right: 22px; bottom: 23px; z-index: 2; display: flex; align-items: center; gap: 9px; padding: 10px 13px; color: var(--landing-deep); background: var(--landing-lime); font-family: "DM Mono", monospace; font-size: 9px; letter-spacing: 0.02em; text-transform: uppercase; }
 .network-board-note span { font-size: 16px; }
 
@@ -404,13 +404,13 @@
   .landing-network-stats strong { font-size: 36px; }
   .landing-network-stats span { font-size: 8px; }
   .landing-network-board { min-height: 350px; }
-  .network-node { font-size: 7px; }
-  .network-node-sg { left: 8%; }
-  .network-node-sh { left: 33%; }
-  .network-node-mu { left: 27%; }
-  .network-node-dx { right: 16%; }
-  .network-node-ro { right: 4%; }
-  .network-node-fr { right: 5%; }
+  .landing-page .network-node { font-size: 7px; }
+  .landing-page .network-node-sg { left: 8%; }
+  .landing-page .network-node-sh { left: 33%; }
+  .landing-page .network-node-mu { left: 27%; }
+  .landing-page .network-node-dx { right: 16%; }
+  .landing-page .network-node-ro { right: 4%; }
+  .landing-page .network-node-fr { right: 5%; }
   .network-board-note { right: 12px; bottom: 12px; padding: 8px; font-size: 7px; }
   .landing-final-cta { padding: 95px 0 105px; }
   .landing-footer-grid { grid-template-columns: 1fr; gap: 48px; padding: 58px 0 50px; }

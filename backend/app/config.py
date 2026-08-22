@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     allow_safety_stock_breach: bool = False
 
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    cors_origin_regex: str = r"https://([a-z0-9-]+\.)*vercel\.app"
+    seed_on_start: bool = False
     auth_required: bool = False
     jwt_secret: str = "change-me-reroute-local-jwt-secret"
     jwt_expire_hours: int = 12
@@ -45,6 +47,22 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def cors_origin_regex_value(self) -> str | None:
+        pattern = self.cors_origin_regex.strip()
+        return pattern or None
+
+    @staticmethod
+    def normalize_database_url(url: str) -> str:
+        """Accept Render/Heroku postgres:// URLs and SQLAlchemy postgresql+psycopg:// URLs."""
+        if url.startswith("postgres://"):
+            url = "postgresql+psycopg://" + url.removeprefix("postgres://")
+        elif url.startswith("postgresql://") and "+psycopg" not in url.split("://", 1)[0]:
+            url = "postgresql+psycopg://" + url.removeprefix("postgresql://")
+        if "render.com" in url and "sslmode=" not in url:
+            url += ("&" if "?" in url else "?") + "sslmode=require"
+        return url
 
     @staticmethod
     def is_usable_api_key(key: str) -> bool:
@@ -75,7 +93,7 @@ class Settings(BaseSettings):
 
     @property
     def resolved_database_url(self) -> str:
-        url = self.database_url
+        url = self.normalize_database_url(self.database_url)
         if url in {"sqlite:///:memory:", "sqlite://"}:
             return "sqlite:///:memory:"
         if url.startswith("sqlite:///"):
