@@ -22,6 +22,7 @@ import { COMMAND_EXAMPLES } from "./lib/command";
 import {
   canAccessView,
   canSwitchWorkspace,
+  NAV_GROUPS,
   navForRole,
   readWorkspacePreference,
   writeWorkspacePreference,
@@ -50,7 +51,7 @@ import { ThemeToggle } from "./ui/ThemeToggle";
 import "./styles.css";
 import type { View } from "./types";
 
-const VIEWS: View[] = NAV.flatMap((group) => group.items.map((item) => item.id));
+const VIEWS: View[] = NAV_GROUPS.flatMap((group) => group.items.map((item) => item.id));
 
 /** Parse a pathname like /controltower/incidents or /controltower/incidents/INC-123 */
 function parseAppPath(pathname: string): { view: View; incidentId: string | null } {
@@ -62,6 +63,11 @@ function parseAppPath(pathname: string): { view: View; incidentId: string | null
   // /controltower/incidents/:id
   const incidentId = view === "incidents" && parts[1] ? parts[1] : null;
   return { view, incidentId };
+}
+
+function appPath(view: View, incidentId?: string | null) {
+  if (view === "incidents" && incidentId) return `/controltower/incidents/${incidentId}`;
+  return `/controltower/${view}`;
 }
 
 function latestHeartbeat(connectors: Connector[]) {
@@ -152,12 +158,12 @@ export function App() {
   // Redirect bare /controltower → /controltower/overview
   if (path === "/controltower" || path === "/controltower/") {
     window.history.replaceState({}, "", "/controltower/overview");
-    return <ControlTowerApp theme={theme} onToggleTheme={toggleTheme} onLeave={() => navigate("/")} navigate={navigate} />;
+    return <ControlTowerApp theme={theme} path="/controltower/overview" onToggleTheme={toggleTheme} onLeave={() => navigate("/")} navigate={navigate} />;
   }
 
   // All /controltower/* routes
   if (path.startsWith("/controltower")) {
-    return <ControlTowerApp theme={theme} onToggleTheme={toggleTheme} onLeave={() => navigate("/")} navigate={navigate} />;
+    return <ControlTowerApp theme={theme} path={path} onToggleTheme={toggleTheme} onLeave={() => navigate("/")} navigate={navigate} />;
   }
 
   // Unknown path → redirect to landing
@@ -177,11 +183,13 @@ export function App() {
 
 function ControlTowerApp({
   theme,
+  path,
   onToggleTheme,
   onLeave,
   navigate,
 }: {
   theme: Theme;
+  path: string;
   onToggleTheme: () => void;
   onLeave: () => void;
   navigate: (path: string) => void;
@@ -215,15 +223,15 @@ function ControlTowerApp({
   useEffect(() => {
     if (!user) return;
     setExecutive(readWorkspacePreference(user.user_id, user.role));
-    const requested = viewFromSearch(window.location.search);
-    const next = canAccessView(user.role, requested) ? requested : "overview";
-    setView(next);
-    setSelectedId(null);
-    const url = new URL(window.location.href);
-    url.searchParams.set("view", next);
-    url.searchParams.delete("auth");
-    window.history.replaceState({}, "", `${url.pathname}?${url.searchParams.toString()}`);
   }, [user]);
+
+  useEffect(() => {
+    const parsed = parseAppPath(path);
+    const next = user && !canAccessView(user.role, parsed.view) ? "overview" : parsed.view;
+    setView(next);
+    setSelectedId(next === "incidents" ? parsed.incidentId : null);
+    if (user && next !== parsed.view) navigate(appPath(next));
+  }, [path, user]);
 
 
 
@@ -281,10 +289,7 @@ function ControlTowerApp({
     setView(next);
     setPalette(false);
     setAccountOpen(false);
-    const url = new URL(window.location.href);
-    url.searchParams.set("view", next);
-    url.searchParams.delete("auth");
-    window.history.replaceState({}, "", `${url.pathname}?${url.searchParams.toString()}`);
+    navigate(appPath(next));
   };
 
   const applyWorkspace = (next: boolean) => {
@@ -303,10 +308,7 @@ function ControlTowerApp({
     setView("incidents");
     setSelectedId(id);
     setPalette(false);
-    const url = new URL(window.location.href);
-    url.searchParams.set("view", "incidents");
-    url.searchParams.delete("auth");
-    window.history.replaceState({}, "", `${url.pathname}?${url.searchParams.toString()}`);
+    navigate(appPath("incidents", id));
   };
 
   const switchUser = () => {
@@ -323,10 +325,10 @@ function ControlTowerApp({
   };
 
   const afterDecision = (next: View) => {
+    const dest = canAccessView(user?.role || "", next) ? next : "incidents";
     setSelectedId(null);
-    go(canAccessView(user?.role || "", next) ? next : "incidents");
-    navigate(`/controltower/incidents/${id}`);
-
+    setView(dest);
+    navigate(appPath(dest));
   };
 
   const handleApprove = async (id: string) => {
@@ -341,13 +343,12 @@ function ControlTowerApp({
     refreshStatus();
   };
 
-  if (!ready) return <p className="login-shell">Loading control tower…</p>;
+  useEffect(() => {
+    if (ready && !user) navigate("/login");
+  }, [ready, user, navigate]);
 
-  if (!user) {
-    // Not authenticated — send to /login, preserving intended destination
-    navigate("/login");
-    return null;
-  }
+  if (!ready) return <p className="login-shell">Loading control tower…</p>;
+  if (!user) return null;
 
   const lastSync = dashboard?.last_sync || latestHeartbeat(connectors);
   const health = dashboard?.network_health_pct ?? null;
@@ -487,10 +488,9 @@ function ControlTowerApp({
               role={user.role}
               canDecide={canApprove(user.role)}
               onBack={() => {
-              setSelectedId(null);
-              navigate("/controltower/incidents");
-
-            }}
+                setSelectedId(null);
+                navigate(appPath("incidents"));
+              }}
 
               onApprove={async (id) => {
                 await handleApprove(id);
@@ -515,7 +515,7 @@ function ControlTowerApp({
           ) : view === "alerts" ? (
             <AlertsPage onOpen={openIncident} onUnreadChange={setUnread} />
           ) : view === "incidents" ? (
-            <IncidentsPage onOpen={setSelectedId} />
+            <IncidentsPage onOpen={openIncident} />
           ) : view === "shipments" ? (
             <ShipmentsPage onOpenIncident={openIncident} />
           ) : view === "network" ? (
