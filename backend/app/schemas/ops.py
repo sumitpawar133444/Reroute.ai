@@ -1,5 +1,6 @@
 """Request/response models for disruption processing APIs."""
 
+from datetime import datetime
 from typing import Optional
 
 from pydantic import BaseModel, Field
@@ -125,6 +126,7 @@ class DashboardResponse(BaseModel):
     network_health_pct: int = 100
     events_processed: int = 0
     executed_incidents: int = 0
+    last_sync: datetime | None = None
 
 
 class ErrorBody(BaseModel):

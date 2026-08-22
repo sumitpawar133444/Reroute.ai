@@ -15,7 +15,7 @@ import {
   type NetworkSnapshot,
   type AppNotification,
 } from "../api";
-import { clock, money, relative } from "../lib/format";
+import { clock, money, relative, titleCase } from "../lib/format";
 import { nodeState } from "../lib/health";
 import { aiStatus, isOpenIncident, modeSummary, priorityIncident } from "../lib/status";
 import { Badge, Card, EmptyState, ErrorState, Kpi, Skeleton } from "../ui/primitives";
@@ -23,10 +23,14 @@ import type { View } from "../types";
 
 export function OverviewPage({
   executive,
+  canSwitchWorkspace = false,
+  onWorkspaceChange,
   onOpen,
   onNavigate,
 }: {
   executive: boolean;
+  canSwitchWorkspace?: boolean;
+  onWorkspaceChange?: (executive: boolean) => void;
   onOpen: (id: string) => void;
   onNavigate: (view: View) => void;
 }) {
@@ -77,6 +81,12 @@ export function OverviewPage({
     });
   }, [network, incidents]);
 
+  const lastPulse = [...connectors]
+    .map((row) => row.last_heartbeat)
+    .filter((value): value is string => Boolean(value))
+    .sort()
+    .at(-1);
+
   if (!dashboard) {
     return error ? <ErrorState title="Unable to load overview" reason={error} onRetry={load} /> : <Skeleton rows={8} />;
   }
@@ -101,10 +111,19 @@ export function OverviewPage({
             <p className="sub">{dashboard.corridor}. Values are current engine totals, not forecasts.</p>
           </div>
           <div className="actions" style={{ marginTop: 0 }}>
+            {canSwitchWorkspace && onWorkspaceChange && (
+              <div className="workspace-switch" role="group" aria-label="Workspace">
+                <button className={`icon-btn ${!executive ? "active" : ""}`} type="button" onClick={() => onWorkspaceChange(false)}>
+                  Control tower
+                </button>
+                <button className={`icon-btn ${executive ? "active" : ""}`} type="button" onClick={() => onWorkspaceChange(true)}>
+                  Executive
+                </button>
+              </div>
+            )}
             <button className="btn ghost" type="button" onClick={() => onNavigate("analytics")}>
               Open analytics
             </button>
-            <span className="demo-chip">Demo environment</span>
           </div>
         </div>
         <div className="kpis">
@@ -123,17 +142,32 @@ export function OverviewPage({
             <div className="metric-row"><span>Active incidents</span><strong>{dashboard.active_incidents}</strong></div>
             <p className="sub">Resolved-incident “protection” is not shown — the API does not store a protected-revenue ledger.</p>
           </Card>
-          <Card title="Major risks">
-            {incidents.filter(isOpenIncident).slice(0, 5).map((row) => (
-              <button key={row.incident_id} className="scenario" onClick={() => onOpen(row.incident_id)}>
-                <div>
-                  <strong>{row.incident_id}</strong>
-                  <div className="sub">{row.location || row.event_type || row.status}</div>
-                </div>
-                <div>{money(row.revenue_exposure)}</div>
-              </button>
-            ))}
-            {!incidents.filter(isOpenIncident).length && <EmptyState title="No active critical incidents" items={["No open disruptions", "No pending approvals"]} />}
+          <Card title="Major risks" eyebrow="Open incidents by revenue at risk">
+            {incidents.filter(isOpenIncident).length ? (
+              <div className="risk-list">
+                {incidents
+                  .filter(isOpenIncident)
+                  .sort((a, b) => b.revenue_exposure - a.revenue_exposure)
+                  .slice(0, 5)
+                  .map((row) => (
+                    <button key={row.incident_id} className="risk-row" type="button" onClick={() => onOpen(row.incident_id)}>
+                      <div>
+                        <div className="risk-row-head">
+                          <Badge value={row.severity} />
+                          <strong>{row.incident_id}</strong>
+                        </div>
+                        <p className="sub">{row.location || "Network"} · {row.event_type?.replaceAll("_", " ") || row.status}</p>
+                      </div>
+                      <div className="risk-row-meta">
+                        <strong>{money(row.revenue_exposure)}</strong>
+                        <span className="sub">Open incident</span>
+                      </div>
+                    </button>
+                  ))}
+              </div>
+            ) : (
+              <EmptyState title="No open incidents" items={["No active disruptions on this snapshot", "No pending approvals in the current queue"]} />
+            )}
           </Card>
         </div>
       </>
@@ -149,11 +183,20 @@ export function OverviewPage({
           <p className="sub">Detect, measure impact, recommend, approve, execute. This desk sits above WMS/TMS — it does not replace them.</p>
         </div>
         <div className="actions" style={{ marginTop: 0 }}>
-          <button className="btn ghost" type="button" onClick={() => onNavigate("analytics")}>
-            Open analytics
-          </button>
-          <span className="demo-chip">Simulation mode</span>
-        </div>
+            {canSwitchWorkspace && onWorkspaceChange && (
+              <div className="workspace-switch" role="group" aria-label="Workspace">
+                <button className={`icon-btn ${!executive ? "active" : ""}`} type="button" onClick={() => onWorkspaceChange(false)}>
+                  Control tower
+                </button>
+                <button className={`icon-btn ${executive ? "active" : ""}`} type="button" onClick={() => onWorkspaceChange(true)}>
+                  Executive
+                </button>
+              </div>
+            )}
+            <button className="btn ghost" type="button" onClick={() => onNavigate("analytics")}>
+              Open analytics
+            </button>
+          </div>
       </div>
       {error && <ErrorState title="Refresh failed" reason={error} onRetry={load} />}
       <div className="kpis">
@@ -286,6 +329,7 @@ export function OverviewPage({
               <thead>
                 <tr>
                   <th>Incident</th>
+                  <th>Scenario</th>
                   <th>Severity</th>
                   <th>Location</th>
                   <th>AI status</th>
@@ -296,6 +340,7 @@ export function OverviewPage({
                 {incidents.filter(isOpenIncident).slice(0, 6).map((row) => (
                   <tr key={row.incident_id} className="clickable" onClick={() => onOpen(row.incident_id)}>
                     <td>{row.incident_id}</td>
+                    <td>{titleCase(row.event_type)}</td>
                     <td><Badge value={row.severity} /></td>
                     <td>{row.location || "—"}</td>
                     <td>{aiStatus(row.status)}</td>
@@ -307,7 +352,7 @@ export function OverviewPage({
           </div>
         </Card>
       </div>
-      <p className={`sub ${healthClass}`}>Network health {dashboard.network_health_pct}% · last connector pulse {connectors[0]?.last_heartbeat ? relative(connectors[0].last_heartbeat) : "n/a"}</p>
+      <p className={`sub ${healthClass}`}>Network health {dashboard.network_health_pct}% · last connector pulse {lastPulse ? relative(lastPulse) : "just now"}</p>
     </>
   );
 }

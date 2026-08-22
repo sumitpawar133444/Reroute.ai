@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { getIncidents, type Incident } from "../api";
-import { money, relative } from "../lib/format";
+import { money, relative, titleCase } from "../lib/format";
 import { aiStatus } from "../lib/status";
 import { Badge, Card, EmptyState, ErrorState, Skeleton } from "../ui/primitives";
 
@@ -51,28 +51,49 @@ export function IncidentsPage({ onOpen }: { onOpen: (id: string) => void }) {
       </div>
       <Card>
         <div className="filters">
-          <input placeholder="Search incident, location, type" value={search} onChange={(event) => setSearch(event.target.value)} />
-          <select value={severity} onChange={(event) => setSeverity(event.target.value)} aria-label="Severity">
-            <option value="ALL">All severities</option>
-            {["CRITICAL", "HIGH", "MEDIUM", "LOW"].map((item) => <option key={item}>{item}</option>)}
-          </select>
-          <select value={status} onChange={(event) => setStatus(event.target.value)} aria-label="Status">
-            <option value="ALL">All statuses</option>
-            {["OPEN", "PROCESSING", "AWAITING_APPROVAL", "APPROVED", "EXECUTED", "REJECTED", "FAILED", "ESCALATED"].map((item) => <option key={item}>{item}</option>)}
-          </select>
-          <select value={location} onChange={(event) => setLocation(event.target.value)} aria-label="Location">
-            <option value="ALL">All locations</option>
-            {locations.map((item) => <option key={item}>{item}</option>)}
-          </select>
-          <select value={eventType} onChange={(event) => setEventType(event.target.value)} aria-label="Event type">
-            <option value="ALL">All event types</option>
-            {types.map((item) => <option key={item}>{item}</option>)}
-          </select>
-          <label style={{ display: "flex", alignItems: "center", gap: 6, margin: 0 }}>
-            <input type="checkbox" checked={slaOnly} onChange={(event) => setSlaOnly(event.target.checked)} style={{ width: "auto" }} />
-            SLA risk
+          <label className="filter-field">
+            Search
+            <input placeholder="Incident, location, type" value={search} onChange={(event) => setSearch(event.target.value)} />
           </label>
-          <input placeholder="Min revenue at risk" value={minRevenue} onChange={(event) => setMinRevenue(event.target.value)} />
+          <label className="filter-field">
+            Severity
+            <select value={severity} onChange={(event) => setSeverity(event.target.value)}>
+              <option value="ALL">All severities</option>
+              {["CRITICAL", "HIGH", "MEDIUM", "LOW"].map((item) => <option key={item}>{item}</option>)}
+            </select>
+          </label>
+          <label className="filter-field">
+            Status
+            <select value={status} onChange={(event) => setStatus(event.target.value)}>
+              <option value="ALL">All statuses</option>
+              {["OPEN", "PROCESSING", "AWAITING_APPROVAL", "APPROVED", "EXECUTED", "REJECTED", "FAILED", "ESCALATED"].map((item) => <option key={item}>{item}</option>)}
+            </select>
+          </label>
+          <label className="filter-field">
+            Location
+            <select value={location} onChange={(event) => setLocation(event.target.value)}>
+              <option value="ALL">All locations</option>
+              {locations.map((item) => <option key={item}>{item}</option>)}
+            </select>
+          </label>
+          <label className="filter-field">
+            Scenario
+            <select value={eventType} onChange={(event) => setEventType(event.target.value)}>
+              <option value="ALL">All scenarios</option>
+              {types.map((item) => <option key={item} value={item}>{titleCase(item)}</option>)}
+            </select>
+          </label>
+          <label className="filter-field check">
+            <span>SLA risk</span>
+            <span className="filter-check">
+              <input type="checkbox" checked={slaOnly} onChange={(event) => setSlaOnly(event.target.checked)} />
+              At risk only
+            </span>
+          </label>
+          <label className="filter-field">
+            Min revenue
+            <input placeholder="0" value={minRevenue} onChange={(event) => setMinRevenue(event.target.value)} />
+          </label>
         </div>
         {!filtered.length ? (
           <EmptyState title={rows.length ? "No incidents match these filters" : "No incidents yet"} items={rows.length ? undefined : ["Run What-If Simulation to create the first disruption"]} />
@@ -82,6 +103,7 @@ export function IncidentsPage({ onOpen }: { onOpen: (id: string) => void }) {
               <thead>
                 <tr>
                   <th>Incident</th>
+                  <th>Scenario</th>
                   <th>Severity</th>
                   <th>Location</th>
                   <th>Detected</th>
@@ -98,6 +120,7 @@ export function IncidentsPage({ onOpen }: { onOpen: (id: string) => void }) {
                 {filtered.map((row) => (
                   <tr key={row.incident_id} className="clickable" onClick={() => onOpen(row.incident_id)}>
                     <td>{row.incident_id}</td>
+                    <td>{titleCase(row.event_type)}</td>
                     <td><Badge value={row.severity} /></td>
                     <td>{row.location || "—"}</td>
                     <td>{relative(row.created_at)}</td>

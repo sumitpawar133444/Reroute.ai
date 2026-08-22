@@ -97,7 +97,7 @@ export async function askControlTower(query: string): Promise<CommandAnswer> {
         {
           kind: "METRIC",
           title: "Revenue at risk",
-          body: "From active incidents only. Demo environment.",
+          body: "From active incidents only.",
           facts: [
             { label: "Revenue at risk", value: money(dashboard.revenue_exposure) },
             { label: "SLA exposure", value: money(dashboard.sla_penalty_exposure) },

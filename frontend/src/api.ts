@@ -130,6 +130,7 @@ export type Dashboard = {
   network_health_pct: number;
   events_processed: number;
   executed_incidents: number;
+  last_sync?: string | null;
 };
 
 export type Incident = {

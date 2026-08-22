@@ -74,11 +74,17 @@ export function EmptyState({ title, items, children }: { title: string; items?: 
   );
 }
 
-export function Skeleton({ rows = 4 }: { rows?: number }) {
+export function Skeleton({
+  rows = 4,
+  variant = "cards",
+}: {
+  rows?: number;
+  variant?: "cards" | "lines";
+}) {
   return (
-    <div className="skeleton-stack" aria-busy="true" aria-live="polite">
+    <div className={`skeleton-stack ${variant}`} aria-busy="true" aria-live="polite">
       {Array.from({ length: rows }).map((_, index) => (
-        <div className="skeleton" key={index} />
+        <div className={`skeleton ${variant === "cards" ? "skeleton-block" : "skeleton-line"}`} key={index} />
       ))}
     </div>
   );

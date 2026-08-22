@@ -78,7 +78,11 @@ export function IncidentWorkspace({
       </div>
       <div className="lifecycle" aria-label="Incident lifecycle">
         {LIFECYCLE.map((item, index) => (
-          <span key={item} className={`life-step ${index < step ? "done" : ""} ${index === step ? "current" : ""}`}>
+          <span
+            key={item}
+            className={`life-step ${index < step ? "done" : ""} ${index === step ? "current" : ""}`}
+            aria-current={index === step ? "step" : undefined}
+          >
             {item}
           </span>
         ))}
@@ -111,9 +115,6 @@ export function IncidentWorkspace({
               }}
             >
               {busy || "Review & approve AI plan"}
-            </button>
-            <button className="btn ghost" type="button" disabled title="Change the plan from the incident workspace after reviewing alternatives. There is no separate modify API.">
-              Modify
             </button>
             <button
               className="btn danger"
@@ -156,7 +157,10 @@ export function IncidentWorkspace({
             <tbody>
               {firstOptions.map((row) => (
                 <tr key={row.mode} className={row.selected ? "selected-row" : ""}>
-                  <td>{row.mode}</td>
+                  <td>
+                    <strong>{row.mode}</strong>
+                    {row.selected ? <span className="pick-tag">Selected</span> : null}
+                  </td>
                   <td>{money(row.cost)}</td>
                   <td>{row.duration_hours}h</td>
                   <td className={row.sla_compliant ? "pass" : "fail"}>{row.sla_compliant ? "PASS" : "FAIL"}</td>
@@ -237,9 +241,16 @@ export function IncidentWorkspace({
       <Card
         title="Affected network"
         actions={
-          <div className="actions" style={{ margin: 0 }}>
+          <div className="seg" role="tablist" aria-label="Affected network">
             {(["shipments", "orders", "inventory"] as const).map((item) => (
-              <button key={item} className={`btn ghost ${tab === item ? "primary" : ""}`} type="button" onClick={() => setTab(item)}>
+              <button
+                key={item}
+                className={`seg-btn ${tab === item ? "active" : ""}`}
+                type="button"
+                role="tab"
+                aria-selected={tab === item}
+                onClick={() => setTab(item)}
+              >
                 {item}
               </button>
             ))}

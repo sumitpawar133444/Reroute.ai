@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import {
   approve,
   canApprove,
@@ -17,7 +17,16 @@ import { LandingPage } from "./LandingPage";
 import { ChatAssistant } from "./ChatAssistant";
 import { relative } from "./lib/format";
 import { COMMAND_EXAMPLES } from "./lib/command";
+import {
+  canAccessView,
+  canSwitchWorkspace,
+  navForRole,
+  readWorkspacePreference,
+  writeWorkspacePreference,
+} from "./lib/access";
+import { CORRIDOR_LAYOUT } from "./lib/health";
 import { applyTheme, getStoredTheme, nextTheme, type Theme } from "./lib/theme";
+import { AlertsPage } from "./pages/Alerts";
 import { AnalyticsPage } from "./pages/Analytics";
 import { ApprovalsPage } from "./pages/Approvals";
 import { AuditPage } from "./pages/Audit";
@@ -31,57 +40,31 @@ import { NetworkPage } from "./pages/Network";
 import { OverviewPage } from "./pages/Overview";
 import { PoliciesPage } from "./pages/Policies";
 import { RecommendationsPage } from "./pages/Recommendations";
+import { SettingsPage } from "./pages/Settings";
 import { ShipmentsPage } from "./pages/Shipments";
 import { SimulationPage } from "./pages/Simulation";
 import { BrandLogo } from "./ui/BrandLogo";
 import { ThemeToggle } from "./ui/ThemeToggle";
-import "./landing.css";
 import "./styles.css";
 import type { View } from "./types";
 
-const NAV: { group: string; items: { id: View; label: string }[] }[] = [
-  {
-    group: "Control tower",
-    items: [
-      { id: "overview", label: "Overview" },
-      { id: "analytics", label: "Analytics" },
-      { id: "incidents", label: "Incidents" },
-      { id: "shipments", label: "Shipments" },
-      { id: "network", label: "Network" },
-      { id: "inventory", label: "Inventory" },
-    ],
-  },
-  {
-    group: "AI",
-    items: [
-      { id: "command", label: "AI Command Center" },
-      { id: "recommendations", label: "Recommendations" },
-      { id: "simulate", label: "What-If Simulation" },
-    ],
-  },
-  {
-    group: "Operations",
-    items: [
-      { id: "approvals", label: "Approvals" },
-      { id: "execution", label: "Execution" },
-      { id: "audit", label: "Audit Trail" },
-    ],
-  },
-  {
-    group: "Platform",
-    items: [
-      { id: "integrations", label: "Integrations" },
-      { id: "policies", label: "Policies" },
-      { id: "settings", label: "Settings" },
-    ],
-  },
-];
-
 function viewFromSearch(search: string): View {
   const requested = new URLSearchParams(search).get("view");
-  const allowed: View[] = NAV.flatMap((group) => group.items.map((item) => item.id));
-  if (requested && allowed.includes(requested as View)) return requested as View;
+  if (requested) return requested as View;
   return "overview";
+}
+
+function latestHeartbeat(connectors: Connector[]) {
+  const stamps = connectors
+    .map((row) => row.last_heartbeat)
+    .filter((value): value is string => Boolean(value))
+    .sort();
+  return stamps.at(-1) || null;
+}
+
+function initials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] || "") + (parts[1]?.[0] || parts[0]?.[1] || "")).toUpperCase() || "?";
 }
 
 export function App() {
@@ -143,6 +126,9 @@ function ControlTowerApp({
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [connectors, setConnectors] = useState<Connector[]>([]);
   const [unread, setUnread] = useState(0);
+  const [focusLocation, setFocusLocation] = useState("");
+  const [accountOpen, setAccountOpen] = useState(false);
+  const accountRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (forceLogin) {
@@ -159,6 +145,19 @@ function ControlTowerApp({
       })
       .finally(() => setReady(true));
   }, [forceLogin]);
+
+  useEffect(() => {
+    if (!user) return;
+    setExecutive(readWorkspacePreference(user.user_id, user.role));
+    const requested = viewFromSearch(window.location.search);
+    const next = canAccessView(user.role, requested) ? requested : "overview";
+    setView(next);
+    setSelectedId(null);
+    const url = new URL(window.location.href);
+    url.searchParams.set("view", next);
+    url.searchParams.delete("auth");
+    window.history.replaceState({}, "", `${url.pathname}?${url.searchParams.toString()}`);
+  }, [user]);
 
   const refreshStatus = () => {
     getDashboard().then(setDashboard).catch(() => undefined);
@@ -179,13 +178,25 @@ function ControlTowerApp({
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setPalette(true);
+        if (user && canAccessView(user.role, "command")) setPalette(true);
       }
-      if (event.key === "Escape") setPalette(false);
+      if (event.key === "Escape") {
+        setPalette(false);
+        setAccountOpen(false);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [user]);
+
+  useEffect(() => {
+    if (!accountOpen) return;
+    const onPointer = (event: MouseEvent) => {
+      if (!accountRef.current?.contains(event.target as Node)) setAccountOpen(false);
+    };
+    window.addEventListener("mousedown", onPointer);
+    return () => window.removeEventListener("mousedown", onPointer);
+  }, [accountOpen]);
 
   const showToast = (message: string, ok = false) => {
     setToast(message);
@@ -194,19 +205,58 @@ function ControlTowerApp({
   };
 
   const go = (next: View) => {
+    if (user && !canAccessView(user.role, next)) {
+      showToast("Your role cannot open that page.");
+      return;
+    }
     setSelectedId(null);
     setView(next);
     setPalette(false);
-    if (next !== "overview") setExecutive(false);
+    setAccountOpen(false);
     const url = new URL(window.location.href);
     url.searchParams.set("view", next);
+    url.searchParams.delete("auth");
     window.history.replaceState({}, "", `${url.pathname}?${url.searchParams.toString()}`);
   };
 
+  const applyWorkspace = (next: boolean) => {
+    if (!user) return;
+    if (!canSwitchWorkspace(user.role)) return;
+    setExecutive(next);
+    writeWorkspacePreference(user.user_id, next);
+    go("overview");
+  };
+
   const openIncident = (id: string) => {
+    if (user && !canAccessView(user.role, "incidents")) {
+      showToast("Your role cannot open incidents.");
+      return;
+    }
     setView("incidents");
     setSelectedId(id);
     setPalette(false);
+    const url = new URL(window.location.href);
+    url.searchParams.set("view", "incidents");
+    url.searchParams.delete("auth");
+    window.history.replaceState({}, "", `${url.pathname}?${url.searchParams.toString()}`);
+  };
+
+  const switchUser = () => {
+    setAccountOpen(false);
+    setToken(null);
+    setUser(null);
+    setSelectedId(null);
+    setDashboard(null);
+  };
+
+  const logout = () => {
+    switchUser();
+    onLeave();
+  };
+
+  const afterDecision = (next: View) => {
+    setSelectedId(null);
+    go(canAccessView(user?.role || "", next) ? next : "incidents");
   };
 
   const handleApprove = async (id: string) => {
@@ -237,8 +287,11 @@ function ControlTowerApp({
     );
   }
 
-  const lastSync = connectors.find((row) => row.last_heartbeat)?.last_heartbeat;
+  const lastSync = dashboard?.last_sync || latestHeartbeat(connectors);
   const health = dashboard?.network_health_pct ?? null;
+  const nav = navForRole(user.role);
+  const switchable = canSwitchWorkspace(user.role);
+  const showCommand = canAccessView(user.role, "command");
 
   return (
     <div className="app">
@@ -247,70 +300,102 @@ function ControlTowerApp({
           <BrandLogo variant="compact" />
           <div className="brand-sub">AI Supply Chain Control Tower</div>
         </div>
-        <div className="corridor-chip">{dashboard?.corridor || "Asia → Singapore → Middle East / Europe"}</div>
         <div className="top-right">
-          <ThemeToggle theme={theme} onToggle={onToggleTheme} />
-          <span className="live-dot" title="Demo environment with live engine state">Live</span>
-          <span className="sub" style={{ margin: 0 }}>AI Active</span>
-          <span className="sub" style={{ margin: 0 }}>Last sync {lastSync ? relative(lastSync) : "n/a"}</span>
-          <button className="icon-btn" type="button" onClick={() => go("overview")} title="Notifications">
+          <span className="live-dot" title="Live engine state">Live</span>
+          <span className="top-meta">Synced {lastSync ? relative(lastSync) : "just now"}</span>
+          <button className="icon-btn" type="button" onClick={() => go("alerts")} title="Open alerts">
             Alerts{unread ? ` ${unread}` : ""}
           </button>
-          <button className="kbd" type="button" onClick={() => setPalette(true)} title="Open AI Command Center">
-            ⌘ K
-          </button>
-          <button
-            className={`icon-btn ${executive ? "active" : ""}`}
-            type="button"
-            onClick={() => {
-              setExecutive((value) => !value);
-              go("overview");
-            }}
-          >
-            {executive ? "Executive" : "Control tower"}
-          </button>
-          <span className="sub" style={{ margin: 0 }}>{user.name}</span>
+          {showCommand && (
+            <button className="kbd" type="button" onClick={() => setPalette(true)} title="Open AI Command Center">
+              ⌘ K
+            </button>
+          )}
+          <ThemeToggle theme={theme} onToggle={onToggleTheme} compact />
+          <div className="account-menu" ref={accountRef}>
+            <button
+              className="account-trigger"
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={accountOpen}
+              onClick={() => setAccountOpen((open) => !open)}
+            >
+              <span className="account-avatar" aria-hidden="true">{initials(user.name)}</span>
+              <span className="account-copy">
+                <strong>{user.name}</strong>
+                <span>{user.role}</span>
+              </span>
+            </button>
+            {accountOpen && (
+              <div className="account-dropdown" role="menu">
+                <div className="account-meta">{user.email}<br />{user.org_name}</div>
+                <button type="button" role="menuitem" onClick={() => { setAccountOpen(false); go("settings"); }}>
+                  Settings
+                </button>
+                <button type="button" role="menuitem" onClick={logout}>
+                  Log out
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
       <nav className="nav" aria-label="Primary">
-        {NAV.map((group) => (
+        {nav.map((group) => (
           <div key={group.group}>
             <div className="nav-group">{group.group}</div>
-            {group.items.map((item) => (
-              <button
-                key={item.id}
-                className={view === item.id && !selectedId ? "active" : ""}
-                onClick={() => go(item.id)}
-              >
-                {item.label}
-              </button>
-            ))}
+            {group.items.map((item) => {
+              const active = item.id === view || (item.id === "incidents" && Boolean(selectedId));
+              return (
+                <button
+                  key={item.id}
+                  className={active ? "active" : ""}
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => go(item.id)}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
           </div>
         ))}
         <div className="user-chip">
           <strong>{user.name}</strong>
           <span>{user.role} · {user.org_name}</span>
+          {switchable && (
+            <button className="btn ghost" type="button" onClick={() => applyWorkspace(!executive)}>
+              {executive ? "Open control tower" : "Open executive view"}
+            </button>
+          )}
           <button className="btn ghost" type="button" onClick={onLeave}>
             Product site
-          </button>
-          <button
-            className="btn ghost"
-            onClick={() => {
-              setToken(null);
-              setUser(null);
-              setSelectedId(null);
-            }}
-          >
-            Switch user
           </button>
         </div>
       </nav>
       <main className={`main ${view === "analytics" && !selectedId ? "main-analytics" : ""}`}>
         <div className="status-strip">
           <span className="live-dot">AI control tower active</span>
-          <span>Network: <strong>Asia → Europe</strong></span>
+          <label className="status-field">
+            Network
+            <select
+              value={focusLocation}
+              aria-label="Network location"
+              onChange={(event) => {
+                const next = event.target.value;
+                setFocusLocation(next);
+                if (next) go("network");
+              }}
+            >
+              <option value="">Asia → Singapore → Europe</option>
+              {CORRIDOR_LAYOUT.map((node) => (
+                <option key={node.location} value={node.location}>
+                  {node.location}
+                </option>
+              ))}
+            </select>
+          </label>
           <span>
-            Last synchronized: <strong>{lastSync ? relative(lastSync) : "n/a"}</strong>
+            Last synchronized: <strong>{lastSync ? relative(lastSync) : "just now"}</strong>
           </span>
           <span>
             Network health: <strong>{health === null ? "—" : `${health}%`}</strong>
@@ -318,55 +403,91 @@ function ControlTowerApp({
           <span>
             Events processed: <strong>{dashboard?.events_processed ?? "—"}</strong>
           </span>
-          <span className="demo-chip">Demo environment</span>
         </div>
 
         {toast && <div className={`toast ${toastOk ? "ok" : ""}`}>{toast}</div>}
 
+        <div className="page-body">
+          {selectedId ? (
+            <IncidentWorkspace
+              id={selectedId}
+              role={user.role}
+              canDecide={canApprove(user.role)}
+              onBack={() => setSelectedId(null)}
+              onApprove={async (id) => {
+                await handleApprove(id);
+                afterDecision("execution");
+              }}
+              onReject={async (id) => {
+                await handleReject(id);
+                afterDecision("incidents");
+              }}
+              onError={showToast}
+            />
+          ) : view === "overview" ? (
+            <OverviewPage
+              executive={executive}
+              canSwitchWorkspace={switchable}
+              onWorkspaceChange={applyWorkspace}
+              onOpen={openIncident}
+              onNavigate={go}
+            />
+          ) : view === "analytics" ? (
+            <AnalyticsPage />
+          ) : view === "alerts" ? (
+            <AlertsPage onOpen={openIncident} onUnreadChange={setUnread} />
+          ) : view === "incidents" ? (
+            <IncidentsPage onOpen={setSelectedId} />
+          ) : view === "shipments" ? (
+            <ShipmentsPage onOpenIncident={openIncident} />
+          ) : view === "network" ? (
+            <NetworkPage onOpen={openIncident} focusLocation={focusLocation} />
+          ) : view === "inventory" ? (
+            <InventoryPage />
+          ) : view === "command" ? (
+            <CommandPage onOpen={openIncident} onNavigate={go} />
+          ) : view === "recommendations" ? (
+            <RecommendationsPage onOpen={openIncident} />
+          ) : view === "simulate" ? (
+            <SimulationPage role={user.role} onOpen={openIncident} onError={showToast} />
+          ) : view === "approvals" ? (
+            <ApprovalsPage
+              role={user.role}
+              onOpen={openIncident}
+              onApprove={async (id) => {
+                await handleApprove(id);
+                afterDecision("execution");
+              }}
+              onReject={async (id) => {
+                await handleReject(id);
+                afterDecision("incidents");
+              }}
+            />
+          ) : view === "execution" ? (
+            <ExecutionPage onOpen={openIncident} />
+          ) : view === "audit" ? (
+            <AuditPage />
+          ) : view === "integrations" ? (
+            <IntegrationsPage />
+          ) : view === "policies" ? (
+            <PoliciesPage role={user.role} onError={showToast} />
+          ) : (
+            <SettingsPage
+              user={user}
+              theme={theme}
+              executive={executive}
+              unread={unread}
+              onToggleTheme={onToggleTheme}
+              onWorkspaceChange={applyWorkspace}
+              onOpenAlerts={() => go("alerts")}
+              onLogout={logout}
+              onSwitchUser={switchUser}
+            />
+          )}
+        </div>
         <ChatAssistant />
-        {selectedId ? (
-          <IncidentWorkspace
-            id={selectedId}
-            role={user.role}
-            canDecide={canApprove(user.role)}
-            onBack={() => setSelectedId(null)}
-            onApprove={handleApprove}
-            onReject={handleReject}
-            onError={showToast}
-          />
-        ) : view === "overview" ? (
-          <OverviewPage executive={executive} onOpen={openIncident} onNavigate={go} />
-        ) : view === "analytics" ? (
-          <AnalyticsPage />
-        ) : view === "incidents" ? (
-          <IncidentsPage onOpen={setSelectedId} />
-        ) : view === "shipments" ? (
-          <ShipmentsPage onOpenIncident={openIncident} />
-        ) : view === "network" ? (
-          <NetworkPage onOpen={openIncident} />
-        ) : view === "inventory" ? (
-          <InventoryPage />
-        ) : view === "command" ? (
-          <CommandPage onOpen={openIncident} onNavigate={go} />
-        ) : view === "recommendations" ? (
-          <RecommendationsPage onOpen={openIncident} />
-        ) : view === "simulate" ? (
-          <SimulationPage role={user.role} onOpen={openIncident} onError={showToast} />
-        ) : view === "approvals" ? (
-          <ApprovalsPage role={user.role} onOpen={openIncident} onApprove={handleApprove} onReject={handleReject} />
-        ) : view === "execution" ? (
-          <ExecutionPage onOpen={openIncident} />
-        ) : view === "audit" ? (
-          <AuditPage />
-        ) : view === "integrations" ? (
-          <IntegrationsPage />
-        ) : view === "policies" ? (
-          <PoliciesPage role={user.role} onError={showToast} />
-        ) : (
-          <SettingsPage user={user} />
-        )}
       </main>
-      {palette && (
+      {palette && showCommand && (
         <div className="palette" onClick={() => setPalette(false)} role="presentation">
           <div className="card palette-card" onClick={(event) => event.stopPropagation()}>
             <p className="eyebrow">AI Command Center</p>
@@ -393,25 +514,6 @@ function ControlTowerApp({
         </div>
       )}
     </div>
-  );
-}
-
-function SettingsPage({ user }: { user: AuthUser }) {
-  return (
-    <>
-      <div className="page-head">
-        <div>
-          <h1>Settings</h1>
-          <p className="sub">Authentication remains configurable. Judging uses AUTH_REQUIRED=false so this desk opens without a login wall.</p>
-        </div>
-      </div>
-      <div className="card">
-        <div className="metric-row"><span>Organization</span><strong>{user.org_name}</strong></div>
-        <div className="metric-row"><span>Plan</span><strong>{user.plan}</strong></div>
-        <div className="metric-row"><span>Role</span><strong>{user.role}</strong></div>
-        <div className="metric-row"><span>Signed in as</span><strong>{user.email}</strong></div>
-      </div>
-    </>
   );
 }
 
@@ -452,7 +554,7 @@ function LoginPage({
       <form className="card login-card" onSubmit={submit}>
         <BrandLogo />
         <h1>Control Tower</h1>
-        <p className="sub">Helios Brands disruption desk. Judges can continue as the control-tower lead without a password.</p>
+        <p className="sub">Helios Brands disruption desk. Sign in with a demo role to see that desk’s pages and permissions.</p>
         {error && <p className="error">{error}</p>}
         <label>Email</label>
         <input value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" />
@@ -481,7 +583,7 @@ function LoginPage({
           Continue as control-tower lead
         </button>
         <p className="sub" style={{ marginTop: 16, marginBottom: 0 }}>
-          Demo roles: <code>admin@</code>, <code>coordinator@</code>, <code>analyst@</code>, <code>viewer@reroute.ai</code>
+          Roles: <code>admin@</code>, <code>coordinator@</code>, <code>analyst@</code>, <code>viewer@reroute.ai</code>
           <br />
           Password: <code>RerouteDemo!2026</code>
         </p>
