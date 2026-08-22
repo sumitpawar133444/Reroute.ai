@@ -1,9 +1,14 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { POWER_BI_EMBED_URL } from "./lib/powerbi";
+import type { Theme } from "./lib/theme";
+import { BrandLogo } from "./ui/BrandLogo";
 import { PowerBiEmbed } from "./ui/PowerBiEmbed";
+import { ThemeToggle } from "./ui/ThemeToggle";
 import "./landing.css";
 
 type LandingPageProps = {
+  theme: Theme;
+  onToggleTheme: () => void;
   onOpenApp: () => void;
   onOpenSimulation: () => void;
   onOpenAnalytics: () => void;
@@ -161,7 +166,13 @@ function HeroMedia() {
   );
 }
 
-export function LandingPage({ onOpenApp, onOpenSimulation, onOpenAnalytics }: LandingPageProps) {
+export function LandingPage({
+  theme,
+  onToggleTheme,
+  onOpenApp,
+  onOpenSimulation,
+  onOpenAnalytics,
+}: LandingPageProps) {
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
@@ -169,8 +180,7 @@ export function LandingPage({ onOpenApp, onOpenSimulation, onOpenAnalytics }: La
       <header className="landing-nav-wrap">
         <div className="landing-container landing-nav">
           <a className="landing-wordmark" href="#top" onClick={() => setMenuOpen(false)}>
-            <span className="landing-wordmark-mark">↗</span>
-            REROUTE<span>.AI</span>
+            <BrandLogo />
           </a>
           <button
             className="landing-menu-toggle"
@@ -192,6 +202,7 @@ export function LandingPage({ onOpenApp, onOpenSimulation, onOpenAnalytics }: La
               ))}
             </div>
             <div className="landing-menu-actions">
+              <ThemeToggle theme={theme} onToggle={onToggleTheme} className="landing-theme-toggle" />
               <button className="landing-text-button" type="button" onClick={onOpenApp}>
                 Sign in
               </button>
