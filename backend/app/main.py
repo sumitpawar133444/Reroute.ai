@@ -1,22 +1,30 @@
 """FastAPI application entry point."""
 
 from contextlib import asynccontextmanager
+from uuid import uuid4
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
+from sqlalchemy.exc import OperationalError
 
 from app.api.approvals import router as approvals_router
 from app.api.audit import router as audit_router
+from app.api.auth import router as auth_router
 from app.api.catalog import router as catalog_router
+from app.api.connectors import router as connectors_router
 from app.api.dashboard import router as dashboard_router
 from app.api.disruptions import router as disruptions_router
 from app.api.incidents import router as incidents_router
+from app.api.network import router as network_router
+from app.api.notifications import router as notifications_router
+from app.api.org import router as org_router
 from app.api.simulation import router as simulation_router
 from app.config import settings
 from app.db import SessionLocal, init_db
 from app.errors import AppError
+from app.identity import ensure_identity
 from app.llm import LLMError, ping as ping_llm
 from app.logging import configure_logging
 from app.models import Customer
@@ -27,6 +35,9 @@ from app.schemas import HealthResponse, LLMPingResponse, LLMStatusResponse
 async def lifespan(app: FastAPI):
     configure_logging(settings.log_level)
     init_db()
+    with SessionLocal() as session:
+        ensure_identity(session)
+        session.commit()
     yield
 
 
@@ -34,7 +45,7 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="Reroute.ai Control Tower API",
         description="Supply Chain Disruption Control Agent.",
-        version="0.8.0",
+        version="0.9.0",
         lifespan=lifespan,
     )
     app.add_middleware(
@@ -45,6 +56,16 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
+    @app.middleware("http")
+    async def add_request_context(request: Request, call_next):
+        request_id = request.headers.get("X-Request-ID") or uuid4().hex[:16]
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = request_id
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        return response
+
     @app.exception_handler(AppError)
     async def handle_app_error(_request: Request, exc: AppError) -> JSONResponse:
         return JSONResponse(
@@ -54,9 +75,13 @@ def create_app() -> FastAPI:
 
     @app.get("/health", response_model=HealthResponse, tags=["system"])
     def health() -> HealthResponse:
-        with SessionLocal() as session:
-            customer_count = session.scalar(select(func.count()).select_from(Customer)) or 0
-        db_kind = "sqlite" if settings.resolved_database_url.startswith("sqlite") else "postgres"
+        customer_count = 0
+        try:
+            with SessionLocal() as session:
+                customer_count = session.scalar(select(func.count()).select_from(Customer)) or 0
+        except OperationalError:
+            customer_count = 0
+        db_kind = "postgres" if "postgres" in settings.resolved_database_url else "sqlite"
         return HealthResponse(
             status="ok",
             env=settings.app_env,
@@ -65,7 +90,17 @@ def create_app() -> FastAPI:
             llm_configured=settings.llm_configured,
             llm_model=settings.active_llm_model,
             seeded=customer_count > 0,
+            auth_required=settings.auth_required,
         )
+
+    @app.get("/ready", tags=["system"])
+    def ready() -> dict:
+        try:
+            with SessionLocal() as session:
+                session.scalar(select(func.count()).select_from(Customer))
+        except OperationalError:
+            return {"status": "not_ready"}
+        return {"status": "ready"}
 
     @app.get("/api/llm/status", response_model=LLMStatusResponse, tags=["llm"])
     def llm_status() -> LLMStatusResponse:
@@ -88,6 +123,11 @@ def create_app() -> FastAPI:
                 error=str(exc),
             )
 
+    app.include_router(auth_router)
+    app.include_router(org_router)
+    app.include_router(connectors_router)
+    app.include_router(notifications_router)
+    app.include_router(network_router)
     app.include_router(disruptions_router)
     app.include_router(incidents_router)
     app.include_router(dashboard_router)

@@ -71,9 +71,9 @@ def test_ping_returns_ok_payload():
 
 
 def test_health_and_status_do_not_expose_api_key():
-    client = TestClient(app)
-    health = client.get("/health").json()
-    status = client.get("/api/llm/status").json()
+    with TestClient(app) as client:
+        health = client.get("/health").json()
+        status = client.get("/api/llm/status").json()
     blob = f"{health}{status}"
     assert "sk-ant-" not in blob
     assert "sk-proj-" not in blob

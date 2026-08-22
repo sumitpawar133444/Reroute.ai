@@ -17,16 +17,18 @@ def test_seed_meets_minimum_counts(session):
     assert counts["shipments"] >= 50
     assert counts["carriers"] >= 10
     assert counts["routes"] >= 50
-    assert counts == {
-        "customers": 10,
-        "products": 20,
-        "warehouses": 5,
-        "inventory": 50,
-        "carriers": 10,
-        "routes": 56,
-        "orders": 100,
-        "shipments": 50,
-    }
+    assert counts["customers"] == 10
+    assert counts["products"] == 20
+    assert counts["warehouses"] == 7
+    assert counts["inventory"] == 70
+    assert counts["carriers"] == 10
+    assert counts["routes"] == 56
+    assert counts["orders"] == 280
+    assert counts["shipments"] == 230
+    assert counts["organizations"] == 1
+    assert counts["users"] == 4
+    assert counts["connectors"] == 5
+    assert counts["history_days"] == 90
 
 
 def test_seed_is_idempotent(session):
@@ -120,12 +122,12 @@ def test_supplier_outage_inventory_split(session):
     }
     assert by_warehouse["WH-SHA"].available_quantity == 800
     assert by_warehouse["WH-RTM"].available_quantity == 300
-    assert by_warehouse["WH-LAX"].available_quantity == 400
+    assert by_warehouse["WH-BOM"].available_quantity == 400
     allocatable_rtm = by_warehouse["WH-RTM"].available_quantity - by_warehouse["WH-RTM"].safety_stock
-    allocatable_lax = by_warehouse["WH-LAX"].available_quantity - by_warehouse["WH-LAX"].safety_stock
+    allocatable_bom = by_warehouse["WH-BOM"].available_quantity - by_warehouse["WH-BOM"].safety_stock
     assert allocatable_rtm == 250
-    assert allocatable_lax == 320
-    assert allocatable_rtm + allocatable_lax >= 500
+    assert allocatable_bom == 320
+    assert allocatable_rtm + allocatable_bom >= 500
 
 
 def test_llm_credentials_load_from_environment():

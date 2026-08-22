@@ -1,33 +1,42 @@
-"""Normalize location names used in the seeded network."""
+"""Normalize location names used in the seeded beachhead corridor."""
 
 from __future__ import annotations
 
 ALIASES = {
-    "la": "los angeles",
-    "lax": "los angeles",
     "sin": "singapore",
     "dxb": "dubai",
     "rtm": "rotterdam",
     "sha": "shanghai",
     "pvg": "shanghai",
     "jhb": "johor",
-    "cgn": "cologne",
-    "ctu": "chengdu",
-    "chi": "chicago",
     "auh": "abu dhabi",
-    "los angeles": "los angeles",
+    "bom": "mumbai",
+    "cmb": "colombo",
+    "fra": "frankfurt",
+    "cgn": "frankfurt",
+    "ctu": "mumbai",
+    "chi": "colombo",
+    "la": "mumbai",
+    "lax": "mumbai",
     "singapore": "singapore",
     "dubai": "dubai",
     "rotterdam": "rotterdam",
     "shanghai": "shanghai",
+    "mumbai": "mumbai",
+    "colombo": "colombo",
+    "frankfurt": "frankfurt",
+    "johor": "johor",
+    "abu dhabi": "abu dhabi",
 }
 
 MAJOR_HUBS = {
     "singapore",
-    "rotterdam",
     "shanghai",
-    "los angeles",
+    "mumbai",
     "dubai",
+    "colombo",
+    "rotterdam",
+    "frankfurt",
 }
 
 
@@ -49,14 +58,13 @@ def is_major_hub(location: str) -> bool:
 CITY_REGION = {
     "singapore": "APAC",
     "shanghai": "APAC",
+    "mumbai": "APAC",
+    "colombo": "APAC",
     "johor": "APAC",
-    "chengdu": "APAC",
     "rotterdam": "EU",
-    "cologne": "EU",
+    "frankfurt": "EU",
     "dubai": "MEA",
     "abu dhabi": "MEA",
-    "los angeles": "NA",
-    "chicago": "NA",
 }
 
 

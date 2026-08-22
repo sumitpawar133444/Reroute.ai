@@ -97,3 +97,17 @@ class ActorType(str, Enum):
     AGENT = "AGENT"
     COORDINATOR = "COORDINATOR"
     TOOL = "TOOL"
+
+
+class UserRole(str, Enum):
+    ADMIN = "ADMIN"
+    COORDINATOR = "COORDINATOR"
+    ANALYST = "ANALYST"
+    VIEWER = "VIEWER"
+
+
+class ConnectorStatus(str, Enum):
+    SANDBOX = "SANDBOX"
+    CONNECTED = "CONNECTED"
+    ERROR = "ERROR"
+    DISCONNECTED = "DISCONNECTED"

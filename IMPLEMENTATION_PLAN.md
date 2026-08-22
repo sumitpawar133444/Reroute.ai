@@ -235,7 +235,7 @@ Work one phase at a time. After each phase: implement, run relevant tests, fix, 
 - SQLAlchemy models for all domain entities
 - Pydantic schemas
 - SQLite bootstrap + `DATABASE_URL`
-- Seed script with meaningful network (Singapore / Dubai / Rotterdam / Shanghai / Los Angeles, hazmat SKUs, critical customers)
+- Seed script with the SEA→ME/EU beachhead (Singapore / Shanghai / Mumbai / Dubai / Colombo / Rotterdam / Frankfurt), hazmat SKUs, critical customers, and ~90 days of delivered history
 - `.env.example`, `.gitignore`, `requirements.txt`
 
 **Will change:** `README.md` (setup stub)

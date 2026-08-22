@@ -217,6 +217,7 @@ class HealthResponse(BaseModel):
     llm_configured: bool
     llm_model: Optional[str] = None
     seeded: bool
+    auth_required: bool = False
 
 
 class LLMStatusResponse(BaseModel):

@@ -8,17 +8,27 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
 from app.auditlog import write_audit
-from app.config import settings
 from app.engines.approval import requires_approval, risk_bucket
 from app.engines.constraints import apply_constraints
-from app.engines.execution import execute_inventory_transfer, execute_reroute
 from app.engines.explanation import explain_recommendation
 from app.engines.inventory import allocate_inventory
 from app.engines.optimizer import ScoredCandidate, score_candidates, select_best_per_shipment
 from app.engines.routing import generate_route_options
 from app.errors import AppError
+from app.identity import DEMO_ORG_ID, load_org_policy
 from app.ids import next_id as make_id
-from app.models import Approval, Decision, DisruptionEvent, Incident, InventoryTransfer, Order, Route, Shipment
+from app.integrations import get_carrier_executor, get_warehouse_executor
+from app.models import (
+    Approval,
+    Decision,
+    DisruptionEvent,
+    Incident,
+    InventoryTransfer,
+    Notification,
+    Order,
+    Route,
+    Shipment,
+)
 from app.models.enums import (
     ApprovalStatus,
     EventType,
@@ -107,13 +117,14 @@ def run_optimization(
     exclude_route_ids: set[str] | None = None,
 ) -> dict:
     shipments = _shipments_for_ids(session, shipment_ids)
+    policy = load_org_policy(session)
     raw = generate_route_options(
         session,
         shipments,
         event_type=event.event_type,
         location=event.location,
         affected_modes=event.affected_modes,
-        max_budget_overhead=settings.max_budget_overhead,
+        max_budget_overhead=policy.max_budget_overhead,
     )
     if exclude_route_ids:
         for candidate in raw:
@@ -135,7 +146,7 @@ def run_optimization(
         constrained = apply_constraints(
             group,
             customer_priority=_priority_for(shipment),
-            max_budget_overhead=settings.max_budget_overhead,
+            max_budget_overhead=policy.max_budget_overhead,
         )
         scored = score_candidates(constrained, customer_priority=_priority_for(shipment))
         winners = select_best_per_shipment(scored)
@@ -148,11 +159,19 @@ def run_optimization(
     additional_cost = round(sum(item.candidate.additional_cost for item in selected.values()), 2)
     max_risk = max((item.candidate.risk_score for item in selected.values()), default=0.0)
     risk_level = risk_bucket(max_risk, incident.severity)
-    gate = requires_approval(additional_cost=additional_cost, risk_level=risk_level)
+    gate = requires_approval(
+        additional_cost=additional_cost,
+        risk_level=risk_level,
+        threshold=policy.approval_cost_threshold,
+    )
 
     inventory_plan = None
     if event.event_type == EventType.SUPPLIER_OUTAGE.value:
-        inventory_plan = allocate_inventory(session, disrupted_location=event.location).to_dict()
+        inventory_plan = allocate_inventory(
+            session,
+            disrupted_location=event.location,
+            allow_safety_stock_breach=policy.allow_safety_stock_breach,
+        ).to_dict()
 
     rejected = [
         item.to_dict()
@@ -249,6 +268,21 @@ def persist_approval(session: Session, incident: Incident, optimization: dict) -
         status=ApprovalStatus.PENDING.value,
     )
     session.add(approval)
+    session.flush()
+    session.add(
+        Notification(
+            notification_id=make_id(session, Notification, "notification_id", "NTF"),
+            org_id=DEMO_ORG_ID,
+            user_id=None,
+            kind="APPROVAL_REQUIRED",
+            title="Human approval required",
+            body=(
+                f"{incident.incident_id}: extra cost ${approval.additional_cost:,.0f}. "
+                f"{approval.reason}"
+            ),
+            incident_id=incident.incident_id,
+        )
+    )
     session.flush()
     return approval
 
@@ -366,7 +400,7 @@ def execute_incident_actions(session: Session, incident: Incident, *, actor: str
             decision.execution_status = ExecutionStatus.FAILED.value
             continue
         try:
-            execute_reroute(
+            get_carrier_executor().reroute(
                 session,
                 shipment=shipment,
                 route_id=decision.selected_route,
@@ -411,7 +445,7 @@ def execute_incident_actions(session: Session, incident: Incident, *, actor: str
         session.scalars(select(InventoryTransfer).where(InventoryTransfer.incident_id == incident.incident_id))
     )
     for transfer in transfers:
-        execute_inventory_transfer(
+        get_warehouse_executor().transfer(
             session,
             from_warehouse_id=transfer.from_warehouse_id,
             to_warehouse_id=transfer.to_warehouse_id,

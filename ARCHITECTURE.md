@@ -63,7 +63,7 @@ Autonomous execution is allowed only when cost and risk are below the HITL thres
               SQLAlchemy  →  SQLite (demo)  |  PostgreSQL
 ```
 
-External carriers, ports, and WMS systems are **simulated**. Tool interfaces stay stable so real APIs can replace mocks later.
+External carriers, ports, and WMS systems are **simulated** behind `app/integrations` ports (`CarrierExecutor`, `WarehouseExecutor`). The Control Tower is multi-role (admin / coordinator / analyst / viewer) with org-level HITL policy. Live Maersk / SAP / AIS clients replace the sandbox adapters without changing the optimizer.
 
 ---
 
@@ -199,7 +199,7 @@ Minimum volumes: 10 customers, 20 products, 5 warehouses, 50 inventory rows, 100
 
 ### 7.1 Geography
 
-Hubs: **Singapore, Dubai, Rotterdam, Shanghai, Los Angeles**, plus inland nodes (Johor, Abu Dhabi, Cologne, Chengdu, Chicago).
+Hubs: **Singapore, Shanghai, Mumbai, Dubai, Colombo, Rotterdam, Frankfurt**, plus last-mile nodes (Johor, Abu Dhabi). Beachhead corridor: Asia → Singapore → Middle East / Europe.
 
 ### 7.2 Demo-critical facts
 
