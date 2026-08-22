@@ -13,6 +13,7 @@ import {
   type Connector,
   type Dashboard,
 } from "./api";
+import { LandingPage } from "./LandingPage";
 import { relative } from "./lib/format";
 import { COMMAND_EXAMPLES } from "./lib/command";
 import { ApprovalsPage } from "./pages/Approvals";
@@ -29,19 +30,85 @@ import { PoliciesPage } from "./pages/Policies";
 import { RecommendationsPage } from "./pages/Recommendations";
 import { ShipmentsPage } from "./pages/Shipments";
 import { SimulationPage } from "./pages/Simulation";
+import "./landing.css";
 import "./styles.css";
+import type { View } from "./types";
 
-type View = "dashboard" | "incidents" | "approvals" | "simulate" | "network" | "connectors" | "settings";
+const NAV: { group: string; items: { id: View; label: string }[] }[] = [
+  {
+    group: "Control tower",
+    items: [
+      { id: "overview", label: "Overview" },
+      { id: "incidents", label: "Incidents" },
+      { id: "shipments", label: "Shipments" },
+      { id: "network", label: "Network" },
+      { id: "inventory", label: "Inventory" },
+    ],
+  },
+  {
+    group: "AI",
+    items: [
+      { id: "command", label: "AI Command Center" },
+      { id: "recommendations", label: "Recommendations" },
+      { id: "simulate", label: "What-If Simulation" },
+    ],
+  },
+  {
+    group: "Operations",
+    items: [
+      { id: "approvals", label: "Approvals" },
+      { id: "execution", label: "Execution" },
+      { id: "audit", label: "Audit Trail" },
+    ],
+  },
+  {
+    group: "Platform",
+    items: [
+      { id: "integrations", label: "Integrations" },
+      { id: "policies", label: "Policies" },
+      { id: "settings", label: "Settings" },
+    ],
+  },
+];
 
-function money(value: number) {
-  return `$${Math.round(value).toLocaleString()}`;
+function viewFromSearch(search: string): View {
+  const requested = new URLSearchParams(search).get("view");
+  const allowed: View[] = NAV.flatMap((group) => group.items.map((item) => item.id));
+  if (requested && allowed.includes(requested as View)) return requested as View;
+  return "overview";
 }
 
-function ControlTowerApp() {
+export function App() {
+  const [path, setPath] = useState(() => window.location.pathname);
+
+  useEffect(() => {
+    const onPop = () => setPath(window.location.pathname);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  const navigate = (nextPath: string) => {
+    window.history.pushState({}, "", nextPath);
+    setPath(window.location.pathname);
+  };
+
+  if (path === "/" || path === "") {
+    return (
+      <LandingPage
+        onOpenApp={() => navigate("/app")}
+        onOpenSimulation={() => navigate("/app?view=simulate")}
+      />
+    );
+  }
+
+  return <ControlTowerApp onLeave={() => navigate("/")} />;
+}
+
+function ControlTowerApp({ onLeave }: { onLeave: () => void }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [ready, setReady] = useState(false);
   const [bootError, setBootError] = useState("");
-  const [view, setView] = useState<View>("dashboard");
+  const [view, setView] = useState<View>(() => viewFromSearch(window.location.search));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [toast, setToast] = useState("");
   const [toastOk, setToastOk] = useState(false);
@@ -99,6 +166,9 @@ function ControlTowerApp() {
     setView(next);
     setPalette(false);
     if (next !== "overview") setExecutive(false);
+    const url = new URL(window.location.href);
+    url.searchParams.set("view", next);
+    window.history.replaceState({}, "", `${url.pathname}?${url.searchParams.toString()}`);
   };
 
   const openIncident = (id: string) => {
@@ -154,7 +224,14 @@ function ControlTowerApp() {
           <button className="kbd" type="button" onClick={() => setPalette(true)} title="Open AI Command Center">
             ⌘ K
           </button>
-          <button className={`icon-btn ${executive ? "active" : ""}`} type="button" onClick={() => { setExecutive((value) => !value); go("overview"); }}>
+          <button
+            className={`icon-btn ${executive ? "active" : ""}`}
+            type="button"
+            onClick={() => {
+              setExecutive((value) => !value);
+              go("overview");
+            }}
+          >
             {executive ? "Executive" : "Control tower"}
           </button>
           <span className="sub" style={{ margin: 0 }}>{user.name}</span>
@@ -178,6 +255,9 @@ function ControlTowerApp() {
         <div className="user-chip">
           <strong>{user.name}</strong>
           <span>{user.role} · {user.org_name}</span>
+          <button className="btn ghost" type="button" onClick={onLeave}>
+            Product site
+          </button>
           <button
             className="btn ghost"
             onClick={() => {
