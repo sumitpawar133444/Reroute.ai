@@ -91,7 +91,7 @@ class Carrier(Base):
     hazmat_classes: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
     capacity: Mapped[int] = mapped_column(Integer, nullable=False)
     base_rate: Mapped[float] = mapped_column(Float, nullable=False)
-    status: Mapped[str] = mapped_column(String(16), nullable=False, default=CarrierStatus.ACTIVE.value)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default=CarrierStatus.ACTIVE.value)
 
     shipments: Mapped[list["Shipment"]] = relationship(back_populates="carrier")
 
@@ -127,7 +127,7 @@ class Order(Base):
     order_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     required_delivery_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     sla_hours: Mapped[int] = mapped_column(Integer, nullable=False)
-    status: Mapped[str] = mapped_column(String(16), nullable=False, default=OrderStatus.CONFIRMED.value)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default=OrderStatus.CONFIRMED.value)
     origin: Mapped[str] = mapped_column(String(128), nullable=False)
     destination: Mapped[str] = mapped_column(String(128), nullable=False)
 
@@ -150,7 +150,7 @@ class Shipment(Base):
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
     departure_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     expected_arrival_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    status: Mapped[str] = mapped_column(String(16), nullable=False, default=ShipmentStatus.IN_TRANSIT.value)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default=ShipmentStatus.IN_TRANSIT.value)
 
     order: Mapped[Order] = relationship(back_populates="shipments")
     carrier: Mapped[Carrier] = relationship(back_populates="shipments")
@@ -170,7 +170,7 @@ class DisruptionEvent(Base):
     expected_duration_hours: Mapped[float] = mapped_column(Float, nullable=False)
     affected_modes: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
     source: Mapped[str] = mapped_column(String(64), nullable=False, default="simulator")
-    status: Mapped[str] = mapped_column(String(16), nullable=False, default=DisruptionStatus.OPEN.value)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default=DisruptionStatus.OPEN.value)
     fingerprint: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
 
     incidents: Mapped[list["Incident"]] = relationship(back_populates="event")
@@ -182,7 +182,7 @@ class Incident(Base):
     incident_id: Mapped[str] = mapped_column(String(32), primary_key=True)
     event_id: Mapped[str] = mapped_column(ForeignKey("disruption_events.event_id"), nullable=False)
     severity: Mapped[str] = mapped_column(String(16), nullable=False, default=Severity.MEDIUM.value)
-    status: Mapped[str] = mapped_column(String(16), nullable=False, default=IncidentStatus.OPEN.value)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default=IncidentStatus.OPEN.value)
     affected_shipment_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     affected_order_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     affected_customer_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
@@ -215,8 +215,8 @@ class Decision(Base):
     sla_compliant: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     risk_score: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     approval_required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    approval_status: Mapped[str] = mapped_column(String(16), nullable=False, default=ApprovalStatus.NOT_REQUIRED.value)
-    execution_status: Mapped[str] = mapped_column(String(16), nullable=False, default=ExecutionStatus.PENDING.value)
+    approval_status: Mapped[str] = mapped_column(String(32), nullable=False, default=ApprovalStatus.NOT_REQUIRED.value)
+    execution_status: Mapped[str] = mapped_column(String(32), nullable=False, default=ExecutionStatus.PENDING.value)
     reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
     alternatives: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)
@@ -235,7 +235,7 @@ class Approval(Base):
     recommended_action: Mapped[str] = mapped_column(Text, nullable=False)
     sla_recovery_pct: Mapped[float] = mapped_column(Float, nullable=False, default=0)
     reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    status: Mapped[str] = mapped_column(String(16), nullable=False, default=ApprovalStatus.PENDING.value)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default=ApprovalStatus.PENDING.value)
     actor: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)
     decided_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -254,7 +254,7 @@ class InventoryTransfer(Base):
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
     transfer_cost: Mapped[float] = mapped_column(Float, nullable=False, default=0)
     duration_hours: Mapped[float] = mapped_column(Float, nullable=False, default=0)
-    status: Mapped[str] = mapped_column(String(16), nullable=False, default=ExecutionStatus.PENDING.value)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default=ExecutionStatus.PENDING.value)
 
     incident: Mapped[Incident] = relationship(back_populates="inventory_transfers")
 
@@ -272,7 +272,7 @@ class AuditEvent(Base):
     output_summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     decision: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    status: Mapped[str] = mapped_column(String(16), nullable=False, default="OK")
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="OK")
     trace_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
     agent_node: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     execution_time_ms: Mapped[Optional[float]] = mapped_column(Float, nullable=True)

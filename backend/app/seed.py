@@ -104,11 +104,21 @@ def seed_database(session: Session, *, force: bool = False) -> dict[str, int]:
         return seed_counts(session)
 
     if force:
+        from sqlalchemy import text
+
         from app.models.base import Base
 
         session.expunge_all()
         bind = session.get_bind()
-        Base.metadata.drop_all(bind=bind)
+        session.rollback()
+        if bind.dialect.name == "postgresql":
+            with bind.begin() as conn:
+                conn.execute(text("DROP SCHEMA public CASCADE"))
+                conn.execute(text("CREATE SCHEMA public"))
+                conn.execute(text("GRANT ALL ON SCHEMA public TO CURRENT_USER"))
+                conn.execute(text("GRANT ALL ON SCHEMA public TO public"))
+        else:
+            Base.metadata.drop_all(bind=bind)
         Base.metadata.create_all(bind=bind)
 
     now = _now()
