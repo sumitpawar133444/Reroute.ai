@@ -4,10 +4,37 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
 from app.errors import AppError
-from app.models import Decision, Inventory, Order, Route, Shipment
-from app.schemas import DecisionSchema, InventorySchema, OrderSchema, RouteSchema, ShipmentSchema
+from app.models import Customer, Decision, Inventory, Order, Product, Route, Shipment, Warehouse
+from app.schemas import (
+    CustomerSchema,
+    DecisionSchema,
+    InventorySchema,
+    OrderSchema,
+    ProductSchema,
+    RouteSchema,
+    ShipmentSchema,
+    WarehouseSchema,
+)
 
 router = APIRouter(prefix="/api", tags=["network"], dependencies=[Depends(get_current_user)])
+
+
+@router.get("/warehouses", response_model=list[WarehouseSchema])
+def list_warehouses(db: Session = Depends(get_db)) -> list[WarehouseSchema]:
+    rows = list(db.scalars(select(Warehouse).order_by(Warehouse.warehouse_id)))
+    return [WarehouseSchema.model_validate(row) for row in rows]
+
+
+@router.get("/customers", response_model=list[CustomerSchema])
+def list_customers(db: Session = Depends(get_db)) -> list[CustomerSchema]:
+    rows = list(db.scalars(select(Customer).order_by(Customer.customer_id)))
+    return [CustomerSchema.model_validate(row) for row in rows]
+
+
+@router.get("/products", response_model=list[ProductSchema])
+def list_products(db: Session = Depends(get_db)) -> list[ProductSchema]:
+    rows = list(db.scalars(select(Product).order_by(Product.product_id)))
+    return [ProductSchema.model_validate(row) for row in rows]
 
 
 @router.get("/shipments", response_model=list[ShipmentSchema])
