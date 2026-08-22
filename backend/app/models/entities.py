@@ -279,3 +279,61 @@ class AuditEvent(Base):
     error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     incident: Mapped[Optional[Incident]] = relationship(back_populates="audit_events")
+
+
+class Organization(Base):
+    __tablename__ = "organizations"
+
+    org_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    plan: Mapped[str] = mapped_column(String(32), nullable=False, default="sandbox")
+    approval_cost_threshold: Mapped[float] = mapped_column(Float, nullable=False, default=50_000)
+    max_budget_overhead: Mapped[float] = mapped_column(Float, nullable=False, default=75_000)
+    allow_safety_stock_breach: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+    users: Mapped[list["User"]] = relationship(back_populates="organization")
+    connectors: Mapped[list["Connector"]] = relationship(back_populates="organization")
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    user_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    org_id: Mapped[str] = mapped_column(ForeignKey("organizations.org_id"), nullable=False, index=True)
+    email: Mapped[str] = mapped_column(String(255), nullable=False, unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    role: Mapped[str] = mapped_column(String(32), nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)
+
+    organization: Mapped[Organization] = relationship(back_populates="users")
+
+
+class Connector(Base):
+    __tablename__ = "connectors"
+
+    connector_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    org_id: Mapped[str] = mapped_column(ForeignKey("organizations.org_id"), nullable=False, index=True)
+    provider: Mapped[str] = mapped_column(String(64), nullable=False)
+    display_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="SANDBOX")
+    capabilities: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
+    last_heartbeat: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+    organization: Mapped[Organization] = relationship(back_populates="connectors")
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+
+    notification_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    org_id: Mapped[str] = mapped_column(ForeignKey("organizations.org_id"), nullable=False, index=True)
+    user_id: Mapped[Optional[str]] = mapped_column(ForeignKey("users.user_id"), nullable=True)
+    kind: Mapped[str] = mapped_column(String(64), nullable=False)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    incident_id: Mapped[Optional[str]] = mapped_column(ForeignKey("incidents.incident_id"), nullable=True)
+    read: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)

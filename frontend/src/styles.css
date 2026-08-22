@@ -92,6 +92,24 @@ input, select, textarea {
 .pass { color: var(--ok); font-weight: 700; }
 .fail { color: var(--danger); font-weight: 700; }
 .selected-row { background: #0f2d28; }
+.login-shell {
+  min-height: 100vh; display: grid; place-items: center; padding: 24px;
+  background: radial-gradient(1200px 600px at 20% 0%, #12323a, var(--bg));
+}
+.login-card { width: min(440px, 100%); margin-top: 0; }
+.login-card .btn { width: 100%; margin-top: 16px; }
+.login-card code { color: var(--accent); }
+.user-chip {
+  margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px;
+}
+.user-chip strong { display: block; color: var(--text); margin-bottom: 4px; }
+.user-chip .btn { margin-top: 12px; width: 100%; }
+.toast {
+  background: #3a1220; color: var(--danger); border: 1px solid var(--danger);
+  border-radius: 10px; padding: 10px 14px; margin-bottom: 16px;
+}
+.SANDBOX, .CONNECTED { background: #12321f; color: var(--ok); }
+.DISCONNECTED, .ERROR { background: #3a1220; color: var(--danger); }
 @media (max-width: 900px) {
   .app { grid-template-columns: 1fr; }
   .grid-2, .form-row { grid-template-columns: 1fr; }

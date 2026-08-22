@@ -2,12 +2,12 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db
-from app.models import Approval, Incident, Order, Shipment
+from app.api.deps import get_current_user, get_db
+from app.models import Approval, Customer, Incident, Order, Shipment
 from app.models.enums import ApprovalStatus, IncidentStatus, OrderStatus, Severity, ShipmentStatus
 from app.schemas.ops import DashboardResponse
 
-router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
+router = APIRouter(prefix="/api/dashboard", tags=["dashboard"], dependencies=[Depends(get_current_user)])
 
 ACTIVE_STATUSES = {
     IncidentStatus.OPEN.value,
@@ -17,17 +17,36 @@ ACTIVE_STATUSES = {
     IncidentStatus.APPROVED.value,
 }
 
+SLA_PENALTY_RATE = {
+    "GOLD": 0.08,
+    "SILVER": 0.04,
+    "BRONZE": 0.02,
+}
+
+CORRIDOR = "Asia → Singapore → Middle East / Europe"
+
 
 @router.get("", response_model=DashboardResponse)
 def get_dashboard(db: Session = Depends(get_db)) -> DashboardResponse:
     incidents = list(db.scalars(select(Incident)))
     active = [row for row in incidents if row.status in ACTIVE_STATUSES]
     delayed = db.scalar(
-        select(func.count()).select_from(Shipment).where(Shipment.status.in_([ShipmentStatus.DELAYED.value, ShipmentStatus.BLOCKED.value]))
+        select(func.count()).select_from(Shipment).where(
+            Shipment.status.in_([ShipmentStatus.DELAYED.value, ShipmentStatus.BLOCKED.value])
+        )
     ) or 0
-    at_risk_orders = db.scalar(
-        select(func.count()).select_from(Order).where(Order.status == OrderStatus.AT_RISK.value)
+    in_transit = db.scalar(
+        select(func.count()).select_from(Shipment).where(Shipment.status == ShipmentStatus.IN_TRANSIT.value)
     ) or 0
+    delivered = db.scalar(
+        select(func.count()).select_from(Shipment).where(Shipment.status == ShipmentStatus.DELIVERED.value)
+    ) or 0
+    at_risk_orders = list(db.scalars(select(Order).where(Order.status == OrderStatus.AT_RISK.value)))
+    customers = {row.customer_id: row.sla_tier for row in db.scalars(select(Customer))}
+    sla_penalty = 0.0
+    for order in at_risk_orders:
+        rate = SLA_PENALTY_RATE.get(customers.get(order.customer_id, "SILVER"), 0.04)
+        sla_penalty += order.order_value * rate
     pending = db.scalar(
         select(func.count()).select_from(Approval).where(Approval.status == ApprovalStatus.PENDING.value)
     ) or 0
@@ -35,8 +54,12 @@ def get_dashboard(db: Session = Depends(get_db)) -> DashboardResponse:
         active_incidents=len(active),
         critical_incidents=sum(1 for row in active if row.severity == Severity.CRITICAL.value),
         shipments_at_risk=int(delayed),
-        orders_at_risk=int(at_risk_orders),
+        orders_at_risk=len(at_risk_orders),
         revenue_exposure=round(sum(row.revenue_exposure for row in active), 2),
         additional_logistics_cost=round(sum(row.estimated_logistics_cost_impact for row in active), 2),
+        sla_penalty_exposure=round(sla_penalty, 2),
         pending_approvals=int(pending),
+        in_transit=int(in_transit),
+        delivered_last_90d=int(delivered),
+        corridor=CORRIDOR,
     )

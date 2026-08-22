@@ -2,12 +2,12 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db
+from app.api.deps import get_current_user, get_db
 from app.errors import AppError
 from app.models import AuditEvent, Incident
 from app.schemas import AuditEventSchema
 
-router = APIRouter(tags=["audit"])
+router = APIRouter(tags=["audit"], dependencies=[Depends(get_current_user)])
 
 
 @router.get("/api/audit/{incident_id}", response_model=list[AuditEventSchema])

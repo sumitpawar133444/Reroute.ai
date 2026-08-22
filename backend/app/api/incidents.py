@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db
+from app.api.deps import can_operate, get_current_user, get_db
 from app.api.presenters import incident_detail
 from app.models import Incident
 from app.schemas import IncidentSchema
@@ -11,7 +11,7 @@ from app.services import ingest_disruption, process_disruption, process_incident
 from app.services import get_incident as load_incident
 from app.errors import AppError
 
-router = APIRouter(prefix="/api/incidents", tags=["incidents"])
+router = APIRouter(prefix="/api/incidents", tags=["incidents"], dependencies=[Depends(get_current_user)])
 
 
 @router.get("", response_model=list[IncidentSchema])
@@ -21,7 +21,11 @@ def list_incidents(db: Session = Depends(get_db)) -> list[IncidentSchema]:
 
 
 @router.post("", response_model=IncidentDetailResponse)
-def create_incident(payload: IncidentCreateRequest, db: Session = Depends(get_db)) -> IncidentDetailResponse:
+def create_incident(
+    payload: IncidentCreateRequest,
+    db: Session = Depends(get_db),
+    _operator=Depends(can_operate),
+) -> IncidentDetailResponse:
     if payload.event_id:
         incident = process_disruption(db, payload.event_id)
         return incident_detail(load_incident(db, incident.incident_id))
@@ -50,6 +54,10 @@ def get_incident(incident_id: str, db: Session = Depends(get_db)) -> IncidentDet
 
 
 @router.post("/{incident_id}/process", response_model=IncidentDetailResponse)
-def process_existing_incident(incident_id: str, db: Session = Depends(get_db)) -> IncidentDetailResponse:
+def process_existing_incident(
+    incident_id: str,
+    db: Session = Depends(get_db),
+    _operator=Depends(can_operate),
+) -> IncidentDetailResponse:
     incident = process_incident(db, incident_id)
     return incident_detail(load_incident(db, incident.incident_id))

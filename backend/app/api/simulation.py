@@ -1,13 +1,13 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db
+from app.api.deps import can_operate, get_current_user, get_db
 from app.api.presenters import incident_detail
 from app.errors import AppError
 from app.schemas.ops import IncidentDetailResponse, ScenarioOut, SimulationRunRequest
 from app.services import get_incident, ingest_disruption, ingest_scenario, list_scenarios, process_disruption
 
-router = APIRouter(prefix="/api/simulation", tags=["simulation"])
+router = APIRouter(prefix="/api/simulation", tags=["simulation"], dependencies=[Depends(get_current_user)])
 
 
 @router.get("/scenarios", response_model=list[ScenarioOut])
@@ -16,7 +16,11 @@ def scenarios() -> list[ScenarioOut]:
 
 
 @router.post("/run", response_model=IncidentDetailResponse)
-def run_simulation(payload: SimulationRunRequest, db: Session = Depends(get_db)) -> IncidentDetailResponse:
+def run_simulation(
+    payload: SimulationRunRequest,
+    db: Session = Depends(get_db),
+    _operator=Depends(can_operate),
+) -> IncidentDetailResponse:
     if payload.scenario:
         event, duplicate = ingest_scenario(db, payload.scenario)
     else:

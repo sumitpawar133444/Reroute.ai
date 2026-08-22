@@ -1,39 +1,93 @@
-import { useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
   approve,
+  canAdmin,
+  canApprove,
+  canOperate,
   getApprovals,
+  getConnectors,
   getDashboard,
   getIncident,
   getIncidents,
+  getMe,
+  getNetwork,
+  getOrgPolicy,
   getScenarios,
+  login,
+  patchOrgPolicy,
   reject,
   runSimulation,
+  setToken,
   type Approval,
+  type AuthUser,
+  type Connector,
   type Dashboard,
   type Incident,
   type IncidentDetail,
+  type NetworkSnapshot,
+  type OrgPolicy,
   type Scenario,
 } from "./api";
 import "./styles.css";
 
-type View = "dashboard" | "incidents" | "approvals" | "simulate";
+type View = "dashboard" | "incidents" | "approvals" | "simulate" | "network" | "connectors" | "settings";
 
 function money(value: number) {
   return `$${Math.round(value).toLocaleString()}`;
 }
 
 export function App() {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [ready, setReady] = useState(false);
+  const [bootError, setBootError] = useState("");
   const [view, setView] = useState<View>("dashboard");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [toast, setToast] = useState("");
+
+  useEffect(() => {
+    getMe()
+      .then(setUser)
+      .catch(() => {
+        setToken(null);
+        setBootError("");
+      })
+      .finally(() => setReady(true));
+  }, []);
+
+  const showToast = (message: string) => {
+    setToast(message);
+    window.setTimeout(() => setToast(""), 4000);
+  };
+
+  if (!ready) return <p className="login-shell">Loading control tower…</p>;
+
+  if (!user) {
+    return (
+      <LoginPage
+        hint={bootError}
+        onAuthed={(next) => {
+          setUser(next);
+          setBootError("");
+        }}
+      />
+    );
+  }
+
+  const openIncident = (id: string) => {
+    setView("incidents");
+    setSelectedId(id);
+  };
 
   return (
     <div className="app">
       <nav className="nav">
         <div className="brand">REROUTE.<span>AI</span></div>
         <p className="sub" style={{ fontSize: 12, marginTop: 8 }}>
-          Supply Chain Control Tower
+          {user.org_name}
+          <br />
+          Control Tower Lead
         </p>
-        {(["dashboard", "incidents", "approvals", "simulate"] as View[]).map((item) => (
+        {(["dashboard", "incidents", "approvals", "simulate", "network", "connectors", "settings"] as View[]).map((item) => (
           <button
             key={item}
             className={view === item && !selectedId ? "active" : ""}
@@ -45,20 +99,103 @@ export function App() {
             {item === "simulate" ? "Simulation" : item[0].toUpperCase() + item.slice(1)}
           </button>
         ))}
+        <div className="user-chip">
+          <strong>{user.name}</strong>
+          <span>{user.role} · planner</span>
+          <button
+            className="btn ghost"
+            onClick={() => {
+              setToken(null);
+              setUser(null);
+              setSelectedId(null);
+            }}
+          >
+            Switch user
+          </button>
+        </div>
       </nav>
       <main className="main">
+        {toast && <div className="toast">{toast}</div>}
         {selectedId ? (
           <IncidentDetailPage id={selectedId} onBack={() => setSelectedId(null)} />
         ) : view === "dashboard" ? (
-          <DashboardPage onOpen={(id) => { setView("incidents"); setSelectedId(id); }} />
+          <DashboardPage onOpen={openIncident} />
         ) : view === "incidents" ? (
           <IncidentsPage onOpen={setSelectedId} />
         ) : view === "approvals" ? (
-          <ApprovalsPage onOpen={setSelectedId} />
+          <ApprovalsPage role={user.role} onOpen={setSelectedId} onError={showToast} />
+        ) : view === "simulate" ? (
+          <SimulationPage role={user.role} onOpen={setSelectedId} onError={showToast} />
+        ) : view === "network" ? (
+          <NetworkPage />
+        ) : view === "connectors" ? (
+          <ConnectorsPage />
         ) : (
-          <SimulationPage onOpen={setSelectedId} />
+          <SettingsPage role={user.role} onError={showToast} />
         )}
       </main>
+    </div>
+  );
+}
+
+function LoginPage({ hint, onAuthed }: { hint: string; onAuthed: (user: AuthUser) => void }) {
+  const [email, setEmail] = useState("coordinator@reroute.ai");
+  const [password, setPassword] = useState("RerouteDemo!2026");
+  const [error, setError] = useState(hint);
+  const [busy, setBusy] = useState(false);
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const result = await login(email, password);
+      setToken(result.access_token);
+      onAuthed(result.user);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="login-shell">
+      <form className="card login-card" onSubmit={submit}>
+        <div className="brand">REROUTE.<span>AI</span></div>
+        <h1>Control Tower</h1>
+        <p className="sub">Helios Brands disruption desk. Judges can continue as the control-tower lead without a password.</p>
+        {error && <p className="error">{error}</p>}
+        <label>Email</label>
+        <input value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" />
+        <label>Password</label>
+        <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" />
+        <button className="btn primary" disabled={busy} type="submit">
+          {busy ? "Signing in…" : "Sign in"}
+        </button>
+        <button
+          className="btn ghost"
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setError("");
+            try {
+              setToken(null);
+              onAuthed(await getMe());
+            } catch (err) {
+              setError((err as Error).message || "Sign-in required in this environment.");
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          Continue as control-tower lead
+        </button>
+        <p className="sub" style={{ marginTop: 16, marginBottom: 0 }}>
+          Demo roles: <code>admin@</code>, <code>coordinator@</code>, <code>analyst@</code>, <code>viewer@reroute.ai</code>
+          <br />
+          Password: <code>RerouteDemo!2026</code>
+        </p>
+      </form>
     </div>
   );
 }
@@ -66,28 +203,32 @@ export function App() {
 function DashboardPage({ onOpen }: { onOpen: (id: string) => void }) {
   const [data, setData] = useState<Dashboard | null>(null);
   const [incidents, setIncidents] = useState<Incident[]>([]);
+  const [error, setError] = useState("");
   useEffect(() => {
     const load = () => {
-      getDashboard().then(setData).catch(() => undefined);
+      getDashboard().then(setData).catch((err: Error) => setError(err.message));
       getIncidents().then(setIncidents).catch(() => undefined);
     };
     load();
     const timer = setInterval(load, 4000);
     return () => clearInterval(timer);
   }, []);
-  if (!data) return <p>Loading network…</p>;
+  if (!data) return <p>{error || "Loading network…"}</p>;
   return (
     <>
       <h1>Control Tower</h1>
-      <p className="sub">Live disruption posture across the seeded global network.</p>
+      <p className="sub">{data.corridor}. Planner desk for Helios Brands — sits above WMS/TMS, does not replace them.</p>
       <div className="kpis">
         <div className="kpi"><div className="label">Active incidents</div><div className="value">{data.active_incidents}</div></div>
         <div className="kpi danger"><div className="label">Critical</div><div className="value">{data.critical_incidents}</div></div>
         <div className="kpi warn"><div className="label">Shipments at risk</div><div className="value">{data.shipments_at_risk}</div></div>
         <div className="kpi warn"><div className="label">Orders at risk</div><div className="value">{data.orders_at_risk}</div></div>
-        <div className="kpi"><div className="label">Revenue exposure</div><div className="value">{money(data.revenue_exposure)}</div></div>
-        <div className="kpi"><div className="label">Extra logistics</div><div className="value">{money(data.additional_logistics_cost)}</div></div>
+        <div className="kpi"><div className="label">Revenue at risk</div><div className="value">{money(data.revenue_exposure)}</div></div>
+        <div className="kpi"><div className="label">SLA penalty exposure</div><div className="value">{money(data.sla_penalty_exposure)}</div></div>
+        <div className="kpi"><div className="label">Emergency logistics</div><div className="value">{money(data.additional_logistics_cost)}</div></div>
         <div className="kpi danger"><div className="label">Pending approvals</div><div className="value">{data.pending_approvals}</div></div>
+        <div className="kpi"><div className="label">In transit</div><div className="value">{data.in_transit}</div></div>
+        <div className="kpi"><div className="label">Delivered (90d)</div><div className="value">{data.delivered_last_90d}</div></div>
       </div>
       <div className="card">
         <h3>Incidents</h3>
@@ -99,13 +240,15 @@ function DashboardPage({ onOpen }: { onOpen: (id: string) => void }) {
 
 function IncidentsPage({ onOpen }: { onOpen: (id: string) => void }) {
   const [rows, setRows] = useState<Incident[]>([]);
+  const [error, setError] = useState("");
   useEffect(() => {
-    getIncidents().then(setRows);
+    getIncidents().then(setRows).catch((err: Error) => setError(err.message));
   }, []);
   return (
     <>
       <h1>Incidents</h1>
       <p className="sub">Every processed disruption with financial and SLA impact.</p>
+      {error && <p className="error">{error}</p>}
       <div className="card">
         <IncidentTable rows={rows} onOpen={onOpen} />
       </div>
@@ -231,6 +374,7 @@ function IncidentDetailPage({
           {detail.audit.map((event) => (
             <li key={event.timestamp + event.action}>
               <strong>{new Date(event.timestamp).toLocaleTimeString()}</strong> {event.action}
+              {event.actor ? ` · ${event.actor}` : ""}
               {event.output_summary ? ` — ${event.output_summary}` : ""}
               {event.reason ? ` (${event.reason})` : ""}
             </li>
@@ -241,10 +385,19 @@ function IncidentDetailPage({
   );
 }
 
-function ApprovalsPage({ onOpen }: { onOpen: (id: string) => void }) {
+function ApprovalsPage({
+  role,
+  onOpen,
+  onError,
+}: {
+  role: string;
+  onOpen: (id: string) => void;
+  onError: (message: string) => void;
+}) {
   const [rows, setRows] = useState<Approval[]>([]);
   const [error, setError] = useState("");
-  const load = () => getApprovals().then(setRows);
+  const allowed = canApprove(role);
+  const load = () => getApprovals().then(setRows).catch((err: Error) => setError(err.message));
   useEffect(() => {
     load();
   }, []);
@@ -253,6 +406,7 @@ function ApprovalsPage({ onOpen }: { onOpen: (id: string) => void }) {
       <h1>Pending approvals</h1>
       <p className="sub">High-cost or high-risk actions wait here. Nothing executes until a coordinator decides.</p>
       {error && <p className="error">{error}</p>}
+      {!allowed && <p className="sub">Your role can view the queue but cannot approve or reject.</p>}
       {rows.filter((row) => row.status === "PENDING").map((row) => (
         <div className="card" key={row.approval_id}>
           <div className="scenario">
@@ -266,13 +420,15 @@ function ApprovalsPage({ onOpen }: { onOpen: (id: string) => void }) {
               <button className="btn ghost" onClick={() => onOpen(row.incident_id)}>Details</button>
               <button
                 className="btn primary"
-                onClick={() => approve(row.approval_id).then(load).catch((err: Error) => setError(err.message))}
+                disabled={!allowed}
+                onClick={() => approve(row.approval_id).then(load).catch((err: Error) => onError(err.message))}
               >
                 Approve
               </button>
               <button
                 className="btn danger"
-                onClick={() => reject(row.approval_id).then(load).catch((err: Error) => setError(err.message))}
+                disabled={!allowed}
+                onClick={() => reject(row.approval_id).then(load).catch((err: Error) => onError(err.message))}
               >
                 Reject
               </button>
@@ -284,17 +440,30 @@ function ApprovalsPage({ onOpen }: { onOpen: (id: string) => void }) {
   );
 }
 
-function SimulationPage({ onOpen }: { onOpen: (id: string) => void }) {
+function SimulationPage({
+  role,
+  onOpen,
+  onError,
+}: {
+  role: string;
+  onOpen: (id: string) => void;
+  onError: (message: string) => void;
+}) {
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
   const [location, setLocation] = useState("Singapore");
   const [duration, setDuration] = useState(48);
   const [type, setType] = useState("PORT_CLOSURE");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const allowed = canOperate(role);
   useEffect(() => {
-    getScenarios().then(setScenarios);
+    getScenarios().then(setScenarios).catch((err: Error) => setError(err.message));
   }, []);
   const run = async (payload: Record<string, unknown>) => {
+    if (!allowed) {
+      onError("Viewers cannot inject disruptions.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -302,6 +471,7 @@ function SimulationPage({ onOpen }: { onOpen: (id: string) => void }) {
       onOpen(detail.incident.incident_id);
     } catch (err) {
       setError((err as Error).message);
+      onError((err as Error).message);
     } finally {
       setBusy(false);
     }
@@ -318,7 +488,7 @@ function SimulationPage({ onOpen }: { onOpen: (id: string) => void }) {
               <strong>{scenario.name}</strong>
               <div className="sub">{scenario.description}</div>
             </div>
-            <button className="btn primary" disabled={busy} onClick={() => run({ scenario: scenario.scenario_id })}>
+            <button className="btn primary" disabled={busy || !allowed} onClick={() => run({ scenario: scenario.scenario_id })}>
               Simulate
             </button>
           </div>
@@ -348,7 +518,7 @@ function SimulationPage({ onOpen }: { onOpen: (id: string) => void }) {
         <div className="actions">
           <button
             className="btn primary"
-            disabled={busy}
+            disabled={busy || !allowed}
             onClick={() =>
               run({
                 event_type: type,
@@ -359,6 +529,160 @@ function SimulationPage({ onOpen }: { onOpen: (id: string) => void }) {
             }
           >
             Simulate disruption
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function NetworkPage() {
+  const [data, setData] = useState<NetworkSnapshot | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    getNetwork().then(setData).catch((err: Error) => setError(err.message));
+  }, []);
+  if (!data) return <p>{error || "Loading network…"}</p>;
+  return (
+    <>
+      <h1>Network</h1>
+      <p className="sub">Beachhead nodes on the Asia → Singapore → Middle East / Europe corridor.</p>
+      <div className="kpis">
+        <div className="kpi"><div className="label">Nodes</div><div className="value">{data.nodes.length}</div></div>
+        <div className="kpi"><div className="label">Routes</div><div className="value">{data.routes}</div></div>
+        <div className="kpi"><div className="label">In transit</div><div className="value">{data.in_transit}</div></div>
+        <div className="kpi warn"><div className="label">Delayed / blocked</div><div className="value">{data.delayed}</div></div>
+        <div className="kpi"><div className="label">Live connectors</div><div className="value">{data.connectors_sandbox}</div></div>
+      </div>
+      <div className="card">
+        <table>
+          <thead>
+            <tr>
+              <th>Node</th>
+              <th>Location</th>
+              <th>Shipments</th>
+              <th>Delayed</th>
+              <th>SKU rows</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.nodes.map((node) => (
+              <tr key={node.node_id}>
+                <td>{node.name}</td>
+                <td>{node.location}, {node.country}</td>
+                <td>{node.shipments}</td>
+                <td>{node.delayed}</td>
+                <td>{node.inventory_skus}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+function ConnectorsPage() {
+  const [rows, setRows] = useState<Connector[]>([]);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    getConnectors().then(setRows).catch((err: Error) => setError(err.message));
+  }, []);
+  return (
+    <>
+      <h1>Connectors</h1>
+      <p className="sub">
+        Execution is simulated through carrier and WMS adapters. This control tower orchestrates decisions; it does not replace those systems.
+      </p>
+      {error && <p className="error">{error}</p>}
+      {rows.map((row) => (
+        <div className="card" key={row.connector_id}>
+          <div className="scenario">
+            <div>
+              <strong>{row.display_name}</strong>
+              <div className="sub">{row.notes}</div>
+              <div className="sub">{row.capabilities.join(" · ")}</div>
+            </div>
+            <div>
+              <span className={`badge ${row.status}`}>{row.status}</span>
+              <div className="sub">
+                {row.last_heartbeat ? `Last pulse ${new Date(row.last_heartbeat).toLocaleString()}` : "No live pulse yet"}
+              </div>
+            </div>
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+
+function SettingsPage({ role, onError }: { role: string; onError: (message: string) => void }) {
+  const [policy, setPolicy] = useState<OrgPolicy | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const admin = canAdmin(role);
+  useEffect(() => {
+    getOrgPolicy().then(setPolicy).catch((err: Error) => setError(err.message));
+  }, []);
+  if (!policy) return <p>{error || "Loading policy…"}</p>;
+  const save = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const next = await patchOrgPolicy({
+        approval_cost_threshold: policy.approval_cost_threshold,
+        max_budget_overhead: policy.max_budget_overhead,
+        allow_safety_stock_breach: policy.allow_safety_stock_breach,
+      });
+      setPolicy(next);
+    } catch (err) {
+      const message = (err as Error).message;
+      setError(message);
+      onError(message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <h1>Organization policy</h1>
+      <p className="sub">HITL and budget rules that the optimizer reads. Numbers still come from engines, not the LLM.</p>
+      {error && <p className="error">{error}</p>}
+      {!admin && <p className="sub">Only admins can change policy. You are signed in as {role}.</p>}
+      <div className="card">
+        <div className="form-row">
+          <div>
+            <label>Approval cost threshold (USD)</label>
+            <input
+              type="number"
+              disabled={!admin}
+              value={policy.approval_cost_threshold}
+              onChange={(event) => setPolicy({ ...policy, approval_cost_threshold: Number(event.target.value) })}
+            />
+          </div>
+          <div>
+            <label>Max budget overhead (USD)</label>
+            <input
+              type="number"
+              disabled={!admin}
+              value={policy.max_budget_overhead}
+              onChange={(event) => setPolicy({ ...policy, max_budget_overhead: Number(event.target.value) })}
+            />
+          </div>
+        </div>
+        <label style={{ marginTop: 12 }}>
+          <input
+            type="checkbox"
+            disabled={!admin}
+            checked={policy.allow_safety_stock_breach}
+            onChange={(event) => setPolicy({ ...policy, allow_safety_stock_breach: event.target.checked })}
+            style={{ width: "auto", marginRight: 8 }}
+          />
+          Allow safety-stock breach on inventory reallocation
+        </label>
+        <div className="actions">
+          <button className="btn primary" disabled={!admin || busy} onClick={save}>
+            Save policy
           </button>
         </div>
       </div>

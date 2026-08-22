@@ -5,15 +5,23 @@ from collections.abc import Generator
 from sqlalchemy import create_engine, event
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
 
 from app.config import settings
 from app.models.base import Base
 
-engine = create_engine(
-    settings.resolved_database_url,
-    echo=False,
-    future=True,
-)
+_url = settings.resolved_database_url
+_engine_kwargs: dict = {"echo": False, "future": True, "pool_pre_ping": True}
+if _url.startswith("sqlite"):
+    _engine_kwargs["connect_args"] = {"check_same_thread": False}
+    if ":memory:" in _url:
+        _engine_kwargs["poolclass"] = StaticPool
+else:
+    _engine_kwargs["pool_size"] = 5
+    _engine_kwargs["max_overflow"] = 10
+    _engine_kwargs["connect_args"] = {"connect_timeout": 10}
+
+engine = create_engine(_url, **_engine_kwargs)
 
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, future=True)
 

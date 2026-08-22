@@ -12,31 +12,24 @@ from sqlalchemy.orm import Session
 from app.db import SessionLocal, init_db
 from app.models import (
     Carrier,
+    Connector,
     Customer,
     Inventory,
     Order,
+    Organization,
     Product,
     Route,
     Shipment,
+    User,
     Warehouse,
 )
+from app.data_sources import load_network_catalog
 from app.models.enums import OrderStatus, ShipmentStatus
-from app.seed_catalog import (
-    CARRIERS,
-    CUSTOMERS,
-    DEMO_IN_TRANSIT,
-    NETWORK_IN_TRANSIT,
-    PENDING_ORDERS,
-    PRODUCT_BY_ID,
-    PRODUCTS,
-    ROUTES,
-    STOCK_MATRIX,
-    WAREHOUSES,
-)
+from app.seed_history import HISTORY_DAYS, build_history
 
 logger = logging.getLogger(__name__)
 
-SEED_VERSION = "phase2-v1"
+SEED_VERSION = "beachhead-v1"
 
 
 def _now() -> datetime:
@@ -48,10 +41,10 @@ def is_seeded(session: Session) -> bool:
     return count > 0
 
 
-def _inventory_rows() -> list[Inventory]:
+def _inventory_rows(stock_matrix: dict) -> list[Inventory]:
     rows: list[Inventory] = []
     index = 1
-    for warehouse_id, products in STOCK_MATRIX.items():
+    for warehouse_id, products in stock_matrix.items():
         for product_id, (available, reserved, safety) in products.items():
             rows.append(
                 Inventory(
@@ -79,14 +72,12 @@ def _order(
     destination: str,
     status: str,
     now: datetime,
+    product_by_id: dict,
     transit_hours: int | None = None,
 ) -> Order:
-    product = PRODUCT_BY_ID[product_id]
+    product = product_by_id[product_id]
     order_date = now - timedelta(days=8 if status == OrderStatus.IN_TRANSIT.value else 2)
-    if transit_hours is not None:
-        required = now + timedelta(hours=sla_hours)
-    else:
-        required = now + timedelta(hours=sla_hours)
+    required = now + timedelta(hours=sla_hours)
     return Order(
         order_id=order_id,
         customer_id=customer_id,
@@ -104,7 +95,11 @@ def _order(
 
 
 def seed_database(session: Session, *, force: bool = False) -> dict[str, int]:
+    from app.identity import ensure_identity
+
     if is_seeded(session) and not force:
+        ensure_identity(session)
+        session.commit()
         logger.info("database already seeded; skipping")
         return seed_counts(session)
 
@@ -117,18 +112,20 @@ def seed_database(session: Session, *, force: bool = False) -> dict[str, int]:
         Base.metadata.create_all(bind=bind)
 
     now = _now()
-    session.add_all(Customer(**row) for row in CUSTOMERS)
-    session.add_all(Product(**row) for row in PRODUCTS)
-    session.add_all(Warehouse(**row) for row in WAREHOUSES)
-    session.add_all(Carrier(**row) for row in CARRIERS)
-    session.add_all(Route(**row) for row in ROUTES)
+    catalog = load_network_catalog()
+    session.add_all(Customer(**row) for row in catalog.CUSTOMERS)
+    session.add_all(Product(**row) for row in catalog.PRODUCTS)
+    session.add_all(Warehouse(**row) for row in catalog.WAREHOUSES)
+    session.add_all(Carrier(**row) for row in catalog.CARRIERS)
+    session.add_all(Route(**row) for row in catalog.ROUTES)
     session.flush()
-    session.add_all(_inventory_rows())
+    session.add_all(_inventory_rows(catalog.STOCK_MATRIX))
 
     orders: list[Order] = []
     shipments: list[Shipment] = []
+    products = catalog.PRODUCT_BY_ID
 
-    for spec in DEMO_IN_TRANSIT:
+    for spec in catalog.DEMO_IN_TRANSIT:
         orders.append(
             _order(
                 order_id=spec["order_id"],
@@ -141,6 +138,7 @@ def seed_database(session: Session, *, force: bool = False) -> dict[str, int]:
                 destination=spec["destination"],
                 status=OrderStatus.IN_TRANSIT.value,
                 now=now,
+                product_by_id=products,
                 transit_hours=spec["eta_hours"],
             )
         )
@@ -161,7 +159,7 @@ def seed_database(session: Session, *, force: bool = False) -> dict[str, int]:
             )
         )
 
-    for row in NETWORK_IN_TRANSIT:
+    for row in catalog.NETWORK_IN_TRANSIT:
         (
             order_id,
             shipment_id,
@@ -191,6 +189,7 @@ def seed_database(session: Session, *, force: bool = False) -> dict[str, int]:
                 destination=destination,
                 status=OrderStatus.IN_TRANSIT.value,
                 now=now,
+                product_by_id=products,
                 transit_hours=eta_hours,
             )
         )
@@ -211,7 +210,7 @@ def seed_database(session: Session, *, force: bool = False) -> dict[str, int]:
             )
         )
 
-    for row in PENDING_ORDERS:
+    for row in catalog.PENDING_ORDERS:
         (
             order_id,
             customer_id,
@@ -235,12 +234,17 @@ def seed_database(session: Session, *, force: bool = False) -> dict[str, int]:
                 destination=destination,
                 status=OrderStatus.CONFIRMED.value,
                 now=now,
+                product_by_id=products,
             )
         )
 
+    history_orders, history_shipments = build_history(now=now)
+    orders.extend(history_orders)
     session.add_all(orders)
     session.flush()
     session.add_all(shipments)
+    session.add_all(history_shipments)
+    ensure_identity(session)
     session.commit()
     counts = seed_counts(session)
     logger.info("seed complete", extra={"status": "ok", **{f"count_{k}": v for k, v in counts.items()}})
@@ -260,6 +264,10 @@ def seed_counts(session: Session) -> dict[str, int]:
         "routes": _count(Route),
         "orders": _count(Order),
         "shipments": _count(Shipment),
+        "organizations": _count(Organization),
+        "users": _count(User),
+        "connectors": _count(Connector),
+        "history_days": HISTORY_DAYS,
     }
 
 

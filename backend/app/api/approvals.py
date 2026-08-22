@@ -2,16 +2,16 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db
+from app.api.deps import can_approve, get_current_user, get_db
 from app.api.presenters import incident_detail
 from app.errors import AppError
-from app.models import Approval
+from app.models import Approval, User
 from app.pipeline import approve_incident, reject_incident
 from app.schemas import ApprovalSchema
 from app.schemas.ops import IncidentDetailResponse
 from app.services import get_incident
 
-router = APIRouter(prefix="/api/approvals", tags=["approvals"])
+router = APIRouter(prefix="/api/approvals", tags=["approvals"], dependencies=[Depends(get_current_user)])
 
 
 @router.get("", response_model=list[ApprovalSchema])
@@ -29,12 +29,20 @@ def get_approval(approval_id: str, db: Session = Depends(get_db)) -> ApprovalSch
 
 
 @router.post("/{approval_id}/approve", response_model=IncidentDetailResponse)
-def approve(approval_id: str, db: Session = Depends(get_db)) -> IncidentDetailResponse:
-    approval = approve_incident(db, approval_id, actor="coordinator")
+def approve(
+    approval_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(can_approve),
+) -> IncidentDetailResponse:
+    approval = approve_incident(db, approval_id, actor=user.email)
     return incident_detail(get_incident(db, approval.incident_id))
 
 
 @router.post("/{approval_id}/reject", response_model=IncidentDetailResponse)
-def reject(approval_id: str, db: Session = Depends(get_db)) -> IncidentDetailResponse:
-    incident = reject_incident(db, approval_id, actor="coordinator")
+def reject(
+    approval_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(can_approve),
+) -> IncidentDetailResponse:
+    incident = reject_incident(db, approval_id, actor=user.email)
     return incident_detail(get_incident(db, incident.incident_id))

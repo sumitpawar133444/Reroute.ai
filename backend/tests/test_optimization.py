@@ -53,10 +53,10 @@ def test_inventory_split_for_supplier_outage(session):
     assert pump.allocated == 500
     assert pump.unmet == 0
     quantities = {item.from_warehouse_id: item.quantity for item in pump.transfers}
-    assert quantities["WH-LAX"] <= 320
-    assert quantities["WH-RTM"] <= 250
-    assert sum(quantities.values()) == 500
     assert "WH-SHA" not in quantities
+    assert sum(quantities.values()) == 500
+    assert quantities.get("WH-BOM", 0) <= 320
+    assert quantities.get("WH-RTM", 0) <= 250
 
 
 def test_approval_threshold_edge_cases():

@@ -117,7 +117,11 @@ class DashboardResponse(BaseModel):
     orders_at_risk: int
     revenue_exposure: float
     additional_logistics_cost: float
+    sla_penalty_exposure: float = 0
     pending_approvals: int
+    in_transit: int = 0
+    delivered_last_90d: int = 0
+    corridor: str = "Asia → Singapore → Middle East / Europe"
 
 
 class ErrorBody(BaseModel):
