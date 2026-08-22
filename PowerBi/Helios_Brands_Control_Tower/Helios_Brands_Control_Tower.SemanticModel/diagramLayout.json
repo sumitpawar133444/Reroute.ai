@@ -1,0 +1,204 @@
+{
+  "version": "1.1.0",
+  "diagrams": [
+    {
+      "ordinal": 0,
+      "scrollPosition": {
+        "x": 0,
+        "y": 0
+      },
+      "nodes": [
+        {
+          "location": {
+            "x": 124.53257805322372,
+            "y": 743.06243479670854
+          },
+          "nodeIndex": "AIDecisions",
+          "nodeLineageTag": "12c558a2-1c7a-425c-b310-3311bfaca4b4",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 50,
+            "y": 389.39298036269747
+          },
+          "nodeIndex": "Approvals",
+          "nodeLineageTag": "b643b5cb-3ef2-48e2-80c1-830a337c90d3",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 137.51460388130016,
+            "y": 88.638587199028279
+          },
+          "nodeIndex": "AuditLogs",
+          "nodeLineageTag": "f7f481d7-5804-4d7e-bbb8-60dfb8ad110d",
+          "size": {
+            "height": 248,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 489.86404758396384,
+            "y": 786.91308083486206
+          },
+          "nodeIndex": "Calendar",
+          "nodeLineageTag": "58f2b4ea-6073-42fd-a1e8-08ee16912399",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 670.70665446908254,
+            "y": 228.15546126623167
+          },
+          "nodeIndex": "Carriers",
+          "nodeLineageTag": "0297cbeb-64f1-4253-b9dc-bcafc418ce18",
+          "size": {
+            "height": 152,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1716.6830684394072,
+            "y": 455.5466954363302
+          },
+          "nodeIndex": "Customers",
+          "nodeLineageTag": "b915d5ae-0d6c-4e1a-93e2-ebdca410ff59",
+          "size": {
+            "height": 200,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 411.559461070843,
+            "y": 433.27118805809505
+          },
+          "nodeIndex": "Incidents",
+          "nodeLineageTag": "38f93c9c-caa4-4d6f-a873-21b850a7f611",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 833.01167600296753,
+            "y": 1090.2923100973053
+          },
+          "nodeIndex": "Inventory",
+          "nodeLineageTag": "38960f04-b059-4dd3-9d35-952b22d361dd",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 776.14273087443632,
+            "y": 736.64753417986321
+          },
+          "nodeIndex": "InventoryTransfers",
+          "nodeLineageTag": "b0b7c12c-41b2-4c1f-8090-ae4a5235eba9",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 856.28943931768663,
+            "y": 459.41793721036606
+          },
+          "nodeIndex": "Locations",
+          "nodeLineageTag": "69c29999-b959-4ca1-a146-e29f837575ab",
+          "size": {
+            "height": 224,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1429.567231627509,
+            "y": 341.444850674337
+          },
+          "nodeIndex": "Orders",
+          "nodeLineageTag": "45c151f0-0597-416b-82a2-b38fee129d3a",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1142.5395412111302,
+            "y": 681.90630817317367
+          },
+          "nodeIndex": "Products",
+          "nodeLineageTag": "6c596f67-b933-410c-9247-d470d7e860f6",
+          "size": {
+            "height": 128,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1083.4394082070978,
+            "y": 106.16237805092851
+          },
+          "nodeIndex": "Shipments",
+          "nodeLineageTag": "27930680-2826-4cbb-b890-711fe502c8c4",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1370.5031191121134,
+            "y": -50
+          },
+          "nodeIndex": "TransportModes",
+          "nodeLineageTag": "a547d48a-cf9e-47f9-b9fa-7fb60bf65352",
+          "size": {
+            "height": 128,
+            "width": 234
+          },
+          "zIndex": 0
+        }
+      ],
+      "name": "All tables",
+      "zoomValue": 100,
+      "pinKeyFieldsToTop": false,
+      "showExtraHeaderInfo": false,
+      "hideKeyFieldsWhenCollapsed": false,
+      "tablesLocked": false
+    }
+  ],
+  "selectedDiagram": "All tables",
+  "defaultDiagram": "All tables"
+}

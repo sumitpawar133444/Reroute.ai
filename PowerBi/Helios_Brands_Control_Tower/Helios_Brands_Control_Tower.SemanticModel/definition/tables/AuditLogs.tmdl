@@ -1,0 +1,63 @@
+/// A detailed audit trail of all actions taken by users and the AI system.
+table AuditLogs
+	lineageTag: f7f481d7-5804-4d7e-bbb8-60dfb8ad110d
+
+	/// Unique surrogate key for an audit log entry.
+	column AuditLogKey
+		dataType: int64
+		isKey
+		lineageTag: 76f74942-2937-44c1-b950-7c7de676b409
+		summarizeBy: none
+		sourceColumn: AuditLogKey
+
+	/// Foreign key to the incident this log entry relates to.
+	column IncidentKey
+		dataType: int64
+		lineageTag: f5acb5a3-fcd6-4d8e-84fe-bc91486093b2
+		sourceColumn: IncidentKey
+
+	/// The exact date and time of the audited action.
+	column Timestamp
+		dataType: dateTime
+		lineageTag: b14e6c1c-d0cd-4860-af4e-9f47d2574b75
+		sourceColumn: Timestamp
+
+	/// The user or system that performed the action.
+	column Actor
+		dataType: string
+		lineageTag: ad2bf3a3-ce1a-4f64-b5cb-de94202b46c9
+		sourceColumn: Actor
+
+	/// A description of the action performed.
+	column Action
+		dataType: string
+		lineageTag: 0d4d9ba3-912b-4ddc-a62c-7ad896cb5811
+		sourceColumn: Action
+
+	/// The tool or interface used to perform the action.
+	column 'Tool Name'
+		dataType: string
+		lineageTag: 00ade6ab-2ae7-4c0e-bf94-80e27545b071
+		sourceColumn: Tool Name
+
+	/// A summary of the result or output of the action.
+	column 'Output Summary'
+		dataType: string
+		lineageTag: 03779b0f-3fc3-44f6-ad25-727e9969aa93
+		sourceColumn: Output Summary
+
+	partition 'AuditLogs Partition' = m
+		mode: import
+		source =
+				let
+				    Source = Excel.Workbook(File.Contents(DummyDataFolder & "\DummyData.xlsx"), null, true),
+				    Data_Sheet = Source{[Item="AuditLogs",Kind="Sheet"]}[Data],
+				    #"Promoted Headers" = Table.PromoteHeaders(Data_Sheet, [PromoteAllScalars=true]),
+				    #"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{"AuditLogKey", Int64.Type}, {"IncidentKey", Int64.Type}, {"Timestamp", type datetime}, {"Actor", type text}, {"Action", type text}, {"Tool Name", type text}, {"Output Summary", type text}}, "en-US")
+				in
+				    #"Changed Type"
+
+	annotation PBI_ResultType = Table
+
+	annotation PBI_NavigationStepName = Navigation
+

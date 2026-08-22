@@ -1,0 +1,32 @@
+/// A semantic model for a supply chain control tower, tracking incidents, shipments, inventory, and AI-driven decisions to mitigate disruptions.
+model 'Helios Brands Control Tower'
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: en-US
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+annotation PBI_QueryOrder = ["Incidents","Shipments","Orders","Inventory","InventoryTransfers","AIDecisions","Approvals","AuditLogs","Calendar","Locations","Products","Customers","Carriers","TransportModes","DummyDataFolder"]
+
+annotation PBI_ProTooling = ["DevMode"]
+
+ref table AIDecisions
+ref table Approvals
+ref table AuditLogs
+ref table Calendar
+ref table Carriers
+ref table Customers
+ref table Incidents
+ref table Inventory
+ref table InventoryTransfers
+ref table Locations
+ref table Orders
+ref table Products
+ref table Shipments
+ref table TransportModes
+
+ref cultureInfo en-US
+

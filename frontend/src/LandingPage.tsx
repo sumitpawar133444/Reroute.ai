@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { POWER_BI_EMBED_URL } from "./lib/powerbi";
+import { PowerBiEmbed } from "./ui/PowerBiEmbed";
 import "./landing.css";
 
 type LandingPageProps = {
   onOpenApp: () => void;
   onOpenSimulation: () => void;
+  onOpenAnalytics: () => void;
 };
 
 type IconName = "pulse" | "route" | "shield" | "layers" | "arrow";
@@ -16,6 +19,7 @@ const navItems = [
   { label: "Platform", href: "#platform" },
   { label: "How it works", href: "#flow" },
   { label: "Network", href: "#network" },
+  { label: "Analytics", href: "#analytics" },
 ];
 
 const challenges = [
@@ -157,7 +161,7 @@ function HeroMedia() {
   );
 }
 
-export function LandingPage({ onOpenApp, onOpenSimulation }: LandingPageProps) {
+export function LandingPage({ onOpenApp, onOpenSimulation, onOpenAnalytics }: LandingPageProps) {
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
@@ -372,9 +376,33 @@ export function LandingPage({ onOpenApp, onOpenSimulation }: LandingPageProps) {
           </div>
         </section>
 
+        <section className="landing-section landing-analytics" id="analytics">
+          <div className="landing-container">
+            <div className="landing-section-intro landing-section-intro-dark">
+              <div className="landing-eyebrow">Helios Brands / 07</div>
+              <h2>The published control tower, live in Power BI.</h2>
+              <p>
+                Executive, incident, network, shipment, inventory, and audit pages from the Helios semantic model.
+                Open the same report inside the product, or share the published link.
+              </p>
+            </div>
+            <div className="landing-analytics-actions">
+              <button className="landing-button landing-button-lime" type="button" onClick={onOpenAnalytics}>
+                Open in the control tower <Icon name="arrow" />
+              </button>
+              <a className="landing-button landing-button-outline" href={POWER_BI_EMBED_URL} target="_blank" rel="noreferrer">
+                Open in Power BI
+              </a>
+            </div>
+            <div className="landing-analytics-frame">
+              <PowerBiEmbed />
+            </div>
+          </div>
+        </section>
+
         <section className="landing-section landing-final-cta">
           <div className="landing-container landing-final-cta-inner">
-            <div className="landing-eyebrow">Your next move / 07</div>
+            <div className="landing-eyebrow">Your next move / 08</div>
             <h2>When the network changes, move with it.</h2>
             <p>Open the control tower and run the Singapore disruption scenario in the live demo.</p>
             <div className="landing-actions">
@@ -399,7 +427,7 @@ export function LandingPage({ onOpenApp, onOpenSimulation }: LandingPageProps) {
             <p className="landing-footer-tagline">The operational layer for a world in motion.</p>
           </div>
           <div className="landing-footer-links">
-            <div><span>Explore</span><a href="#platform">Platform</a><a href="#flow">How it works</a><a href="#network">Network</a></div>
+            <div><span>Explore</span><a href="#platform">Platform</a><a href="#flow">How it works</a><a href="#network">Network</a><a href="#analytics">Analytics</a></div>
             <div><span>Access</span><button type="button" onClick={onOpenApp}>Control tower</button><button type="button" onClick={onOpenSimulation}>Run simulation</button></div>
             <div><span>Contact</span><a href="mailto:hello@reroute.ai">hello@reroute.ai</a><a href="#top">Back to top ↑</a></div>
           </div>

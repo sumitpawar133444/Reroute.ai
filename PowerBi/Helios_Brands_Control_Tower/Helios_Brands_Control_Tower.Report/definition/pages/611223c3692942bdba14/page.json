@@ -1,0 +1,158 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.1.0/schema.json",
+  "name": "611223c3692942bdba14",
+  "displayName": "Incident Decision Intelligence",
+  "displayOption": "FitToPage",
+  "height": 720,
+  "width": 1280,
+  "filterConfig": {
+    "filters": [
+      {
+        "name": "page_filter_Calendar_Date",
+        "displayName": "Date",
+        "ordinal": 1,
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "Calendar"
+              }
+            },
+            "Property": "Date"
+          }
+        },
+        "type": "Categorical"
+      },
+      {
+        "name": "page_filter_Incidents_Incident Severity",
+        "displayName": "Incident Severity",
+        "ordinal": 2,
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "Incidents"
+              }
+            },
+            "Property": "Incident Severity"
+          }
+        },
+        "type": "Categorical"
+      },
+      {
+        "name": "page_filter_Locations_Location Name",
+        "displayName": "Location Name",
+        "ordinal": 3,
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "Locations"
+              }
+            },
+            "Property": "Location Name"
+          }
+        },
+        "type": "Categorical"
+      },
+      {
+        "name": "page_filter_TransportModes_Transport Mode",
+        "displayName": "Transport Mode",
+        "ordinal": 4,
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "TransportModes"
+              }
+            },
+            "Property": "Transport Mode"
+          }
+        },
+        "type": "Categorical"
+      },
+      {
+        "name": "page_filter_Incidents_Incident ID",
+        "displayName": "Incident ID",
+        "ordinal": 5,
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "Incidents"
+              }
+            },
+            "Property": "Incident ID"
+          }
+        },
+        "type": "Categorical"
+      },
+      {
+        "name": "page_filter_Incidents_Event Type",
+        "displayName": "Event Type",
+        "ordinal": 6,
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "Incidents"
+              }
+            },
+            "Property": "Event Type"
+          }
+        },
+        "type": "Categorical"
+      }
+    ]
+  },
+  "objects": {
+    "background": [
+      {
+        "properties": {
+          "color": {
+            "solid": {
+              "color": {
+                "expr": {
+                  "Literal": {
+                    "Value": "'#0C1116'"
+                  }
+                }
+              }
+            }
+          },
+          "transparency": {
+            "expr": {
+              "Literal": {
+                "Value": "0D"
+              }
+            }
+          }
+        }
+      }
+    ],
+    "outspace": [
+      {
+        "properties": {
+          "color": {
+            "solid": {
+              "color": {
+                "expr": {
+                  "Literal": {
+                    "Value": "'#0C1116'"
+                  }
+                }
+              }
+            }
+          },
+          "transparency": {
+            "expr": {
+              "Literal": {
+                "Value": "0D"
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

@@ -100,7 +100,12 @@ export function OverviewPage({
             <h1>Supply chain executive summary</h1>
             <p className="sub">{dashboard.corridor}. Values are current engine totals, not forecasts.</p>
           </div>
-          <span className="demo-chip">Demo environment</span>
+          <div className="actions" style={{ marginTop: 0 }}>
+            <button className="btn ghost" type="button" onClick={() => onNavigate("analytics")}>
+              Open analytics
+            </button>
+            <span className="demo-chip">Demo environment</span>
+          </div>
         </div>
         <div className="kpis">
           <Kpi label="Network health" value={`${dashboard.network_health_pct}%`} tone="ok" hint="Computed from delayed share and open incidents" />
@@ -143,7 +148,12 @@ export function OverviewPage({
           <h1>Overview</h1>
           <p className="sub">Detect, measure impact, recommend, approve, execute. This desk sits above WMS/TMS — it does not replace them.</p>
         </div>
-        <span className="demo-chip">Simulation mode</span>
+        <div className="actions" style={{ marginTop: 0 }}>
+          <button className="btn ghost" type="button" onClick={() => onNavigate("analytics")}>
+            Open analytics
+          </button>
+          <span className="demo-chip">Simulation mode</span>
+        </div>
       </div>
       {error && <ErrorState title="Refresh failed" reason={error} onRetry={load} />}
       <div className="kpis">

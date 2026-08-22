@@ -1,0 +1,85 @@
+/// A daily snapshot of inventory levels for each product at each warehouse.
+table Inventory
+	lineageTag: 38960f04-b059-4dd3-9d35-952b22d361dd
+
+	/// Calculates the sum of 'Inventory'[Available Quantity] as of the latest date in the current filter context.
+	measure 'Inventory On Hand' = SUM(Inventory[Available Quantity])
+		formatString: #,##0
+		lineageTag: 846af5cb-e0c6-4f48-bb6e-77b91c07814c
+
+	/// Calculates the safe division of the sum of 'Inventory'[Available Quantity] by the sum of 'Inventory'[Capacity], both as of the latest date in the filter context.
+	measure 'Warehouse Fill %' = DIVIDE(SUM(Inventory[Available Quantity]), SUM(Inventory[Capacity]))
+		formatString: 0.0%;-0.0%;0.0%
+		lineageTag: c6cb7bdf-2071-44b5-a48f-501656475871
+
+	/// Counts the number of distinct products in warehouses where the 'Inventory'[Available Quantity] is less than the 'Inventory'[Safety Stock] level, as of the latest date in the filter context.
+	measure '# Safety Stock Breaches' = SUM(Inventory[Available Quantity]) - SUM(Inventory[Safety Stock])
+		formatString: #,##0
+		lineageTag: 8d19cf1a-85b5-4a19-bd5b-014722b7350b
+
+	/// Unique surrogate key for an inventory snapshot.
+	column InventorySnapshotKey
+		dataType: int64
+		isKey
+		lineageTag: 45df7269-823d-4bd5-9184-0e381d7d73ec
+		summarizeBy: none
+		sourceColumn: InventorySnapshotKey
+
+	/// Foreign key to the Calendar table for the snapshot date.
+	column DateKey
+		dataType: int64
+		lineageTag: b4ed9f30-2997-4bcb-8cf4-50b245618c48
+		sourceColumn: DateKey
+
+	/// Foreign key to the Locations table for the warehouse.
+	column WarehouseLocationKey
+		dataType: int64
+		lineageTag: 8c14e52b-0ef2-4b0f-b3f5-26fb8ee14b5f
+		sourceColumn: WarehouseLocationKey
+
+	/// Foreign key to the Products table.
+	column ProductKey
+		dataType: int64
+		lineageTag: f688f741-fd36-4062-923f-59f5a6a561e1
+		sourceColumn: ProductKey
+
+	/// The quantity of product available on hand.
+	column 'Available Quantity'
+		dataType: int64
+		lineageTag: c070891b-3fd5-41d8-b32a-d9ef09bade5b
+		sourceColumn: Available Quantity
+
+	/// The quantity of product reserved for outbound orders.
+	column 'Reserved Quantity'
+		dataType: int64
+		lineageTag: 4ac5c9ad-5a60-4071-8dd1-d130ab930643
+		sourceColumn: Reserved Quantity
+
+	/// The minimum required safety stock level for the product.
+	column 'Safety Stock'
+		dataType: int64
+		lineageTag: c0c0ff61-36a9-47ff-af00-0d77d7bf7749
+		sourceColumn: Safety Stock
+
+	/// The total storage capacity for the product in this location.
+	column Capacity
+		dataType: int64
+		lineageTag: e1a67872-1e17-4c7f-a2f0-12977b5c9a46
+		dataCategory: City
+		sourceColumn: Capacity
+
+	partition 'Inventory Partition' = m
+		mode: import
+		source =
+				let
+				    Source = Excel.Workbook(File.Contents(DummyDataFolder & "\DummyData.xlsx"), null, true),
+				    Data_Sheet = Source{[Item="Inventory",Kind="Sheet"]}[Data],
+				    #"Promoted Headers" = Table.PromoteHeaders(Data_Sheet, [PromoteAllScalars=true]),
+				    #"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{"InventorySnapshotKey", Int64.Type}, {"DateKey", Int64.Type}, {"WarehouseLocationKey", Int64.Type}, {"ProductKey", Int64.Type}, {"Available Quantity", Int64.Type}, {"Reserved Quantity", Int64.Type}, {"Safety Stock", Int64.Type}, {"Capacity", Int64.Type}}, "en-US")
+				in
+				    #"Changed Type"
+
+	annotation PBI_ResultType = Table
+
+	annotation PBI_NavigationStepName = Navigation
+

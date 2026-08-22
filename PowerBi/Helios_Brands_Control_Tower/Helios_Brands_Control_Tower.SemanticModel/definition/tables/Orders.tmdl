@@ -1,0 +1,83 @@
+/// A record of each customer order, which is part of a shipment. Contains value for financial impact analysis.
+table Orders
+	lineageTag: 45c151f0-0597-416b-82a2-b38fee129d3a
+
+	/// Calculates the sum of 'Orders'[Order Value] for all orders associated with an active incident. An incident is considered active if its status is 'OPEN', 'PROCESSING', 'AWAITING_APPROVAL', 'ESCALATED', or 'APPROVED'.
+	measure 'Revenue at Risk' = CALCULATE(SUM(Orders[Order Value]), Incidents[Incident Status] IN {"OPEN", "PROCESSING", "AWAITING_APPROVAL", "ESCALATED"})
+		formatString: $#,##0;($#,##0);$0
+		lineageTag: 22d0f9de-0d45-4f7d-b56b-e28fac7e8e71
+
+	/// Calculates the total potential financial penalty by iterating through each order with 'Orders'[Order Status] of 'AT_RISK'. The penalty is the 'Orders'[Order Value] multiplied by a percentage based on the associated 'Customers'[SLA Tier]: 8% for 'GOLD', 4% for 'SILVER', and 2% for 'BRONZE'.
+	measure 'SLA Penalty Exposure' = CALCULATE(DIVIDE(DISTINCTCOUNT(Orders[Order Status]), SUM(Orders[Order Value])), Customers[SLA Tier] = "GOLD")
+		formatString: $#,##0;($#,##0);$0
+		lineageTag: 69a8f656-271c-42cb-a497-3b2dc8659a2f
+
+	/// Calculates the distinct count of 'Orders'[Order ID] for all orders associated with an active incident.
+	measure '# Orders at Risk' = DISTINCTCOUNT(Orders[Order ID])
+		formatString: #,##0
+		lineageTag: 59d3d68c-5fae-4dc7-9e39-22f7518fc10e
+
+	/// Unique surrogate key for an order.
+	column OrderKey
+		dataType: int64
+		isKey
+		lineageTag: 11df91d3-c970-4609-ba88-c2d20e5086cd
+		summarizeBy: none
+		sourceColumn: OrderKey
+
+	/// Business identifier for the order.
+	column 'Order ID'
+		dataType: string
+		lineageTag: f2636795-97cf-42df-8f4c-263b7772fcda
+		sourceColumn: Order ID
+
+	/// Foreign key to the Shipments table.
+	column ShipmentKey
+		dataType: int64
+		lineageTag: 9cd0239d-4c1c-496d-a5b8-762042e9c4dd
+		sourceColumn: ShipmentKey
+
+	/// Foreign key to the Customers table.
+	column CustomerKey
+		dataType: int64
+		lineageTag: 61bea65e-0eaf-414e-9423-4dddd9288087
+		sourceColumn: CustomerKey
+
+	/// Foreign key to the Products table.
+	column ProductKey
+		dataType: int64
+		lineageTag: d7aa00d7-91a1-4b14-b0d4-38d19bdadb2a
+		sourceColumn: ProductKey
+
+	/// The total revenue value of the order.
+	column 'Order Value'
+		dataType: double
+		lineageTag: 4e35b744-08ce-4b20-b0c9-97415522c985
+		summarizeBy: sum
+		sourceColumn: Order Value
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	/// Current status of the order (e.g., 'ON_TIME', 'AT_RISK').
+	column 'Order Status'
+		dataType: string
+		lineageTag: 37d37f53-8ae3-49c0-a9a5-dd920155da7e
+		sourceColumn: Order Status
+
+	partition 'Orders Partition' = m
+		mode: import
+		source =
+				let
+				    Source = Excel.Workbook(File.Contents(DummyDataFolder & "\DummyData.xlsx"), null, true),
+				    Data_Sheet = Source{[Item="Orders",Kind="Sheet"]}[Data],
+				    #"Promoted Headers" = Table.PromoteHeaders(Data_Sheet, [PromoteAllScalars=true]),
+				    #"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{"OrderKey", Int64.Type}, {"Order ID", type text}, {"ShipmentKey", Int64.Type}, {"CustomerKey", Int64.Type}, {"ProductKey", Int64.Type}, {"Order Value", type number}, {"Order Status", type text}}, "en-US")
+				in
+				    #"Changed Type"
+
+	annotation PBI_ResultType = Table
+
+	annotation PBI_NavigationStepName = Navigation
+

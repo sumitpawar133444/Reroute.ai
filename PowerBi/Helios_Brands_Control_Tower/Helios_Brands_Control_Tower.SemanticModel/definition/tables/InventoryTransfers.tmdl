@@ -1,0 +1,103 @@
+/// A record of inventory movements between warehouses, often triggered by an incident.
+table InventoryTransfers
+	lineageTag: b0b7c12c-41b2-4c1f-8090-ae4a5235eba9
+
+	/// Calculates the sum of 'InventoryTransfers'[Transfer Cost].
+	measure 'Total Transfer Cost' = SUM(InventoryTransfers[Transfer Cost])
+		formatString: $#,##0;($#,##0);$0
+		lineageTag: 6753d1df-80dd-4ea9-8274-b849a20e3c5c
+
+	/// Unique surrogate key for a transfer.
+	column TransferKey
+		dataType: int64
+		isKey
+		lineageTag: 7d35b061-77cb-46e8-9cf6-dcb887d311ab
+		summarizeBy: none
+		sourceColumn: TransferKey
+
+	/// Business identifier for the inventory transfer.
+	column 'Transfer ID'
+		dataType: string
+		lineageTag: 76adf203-beb5-498f-b1f8-30da2232265c
+		sourceColumn: Transfer ID
+
+	/// Foreign key to the incident that triggered this transfer.
+	column IncidentKey
+		dataType: int64
+		lineageTag: 9b08c451-d163-4367-bf32-9b4c86140790
+		sourceColumn: IncidentKey
+
+	/// Foreign key to the Products table.
+	column ProductKey
+		dataType: int64
+		lineageTag: b5b9db78-02a0-4bb4-be1f-6d68111b3bc5
+		sourceColumn: ProductKey
+
+	/// Foreign key to the Locations table for the source warehouse.
+	column FromWarehouseKey
+		dataType: int64
+		lineageTag: 5534ebb1-90b4-41cd-9947-9f75171af962
+		sourceColumn: FromWarehouseKey
+
+	/// Foreign key to the Locations table for the destination warehouse.
+	column ToWarehouseKey
+		dataType: int64
+		lineageTag: 430c59f6-68c5-4b71-a9c4-da00f2781596
+		sourceColumn: ToWarehouseKey
+
+	/// Foreign key to the Calendar table for the transfer date.
+	column TransferDateKey
+		dataType: int64
+		lineageTag: 8d72dd2d-c222-4332-a040-14b770b56032
+		sourceColumn: TransferDateKey
+
+	/// The quantity of product transferred.
+	column Quantity
+		dataType: int64
+		lineageTag: d942da42-eca4-4fdd-aaa9-686501464b30
+		sourceColumn: Quantity
+
+	/// The cost associated with this inventory transfer.
+	column 'Transfer Cost'
+		dataType: double
+		lineageTag: 109147d3-59ef-41bc-b924-189e6c45169f
+		summarizeBy: sum
+		sourceColumn: Transfer Cost
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	/// Status of the transfer (e.g., 'IN_PROGRESS', 'COMPLETED').
+	column 'Transfer Status'
+		dataType: string
+		lineageTag: 8c073b38-8823-4197-b972-0fe81dc6cf68
+		sourceColumn: Transfer Status
+
+	/// Auto-stub for HTML field 'From Warehouse' missing from semantic_model
+	column 'From Warehouse'
+		dataType: string
+		lineageTag: b1f46719-ce99-4408-a7f0-fd16b7c68ca5
+		sourceColumn: From Warehouse
+
+	/// Auto-stub for HTML field 'To Warehouse' missing from semantic_model
+	column 'To Warehouse'
+		dataType: string
+		lineageTag: 392322fc-fff4-4068-8e9c-5e9b879b78db
+		sourceColumn: To Warehouse
+
+	partition 'InventoryTransfers Partition' = m
+		mode: import
+		source =
+				let
+				    Source = Excel.Workbook(File.Contents(DummyDataFolder & "\DummyData.xlsx"), null, true),
+				    Data_Sheet = Source{[Item="InventoryTransfers",Kind="Sheet"]}[Data],
+				    #"Promoted Headers" = Table.PromoteHeaders(Data_Sheet, [PromoteAllScalars=true]),
+				    #"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{"TransferKey", Int64.Type}, {"Transfer ID", type text}, {"IncidentKey", Int64.Type}, {"ProductKey", Int64.Type}, {"FromWarehouseKey", Int64.Type}, {"ToWarehouseKey", Int64.Type}, {"TransferDateKey", Int64.Type}, {"Quantity", Int64.Type}, {"Transfer Cost", type number}, {"Transfer Status", type text}, {"From Warehouse", type text}, {"To Warehouse", type text}}, "en-US")
+				in
+				    #"Changed Type"
+
+	annotation PBI_ResultType = Table
+
+	annotation PBI_NavigationStepName = Navigation
+

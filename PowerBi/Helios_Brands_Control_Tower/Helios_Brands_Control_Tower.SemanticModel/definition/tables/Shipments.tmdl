@@ -1,0 +1,124 @@
+/// A record of each shipment of goods. Shipments can be affected by incidents.
+table Shipments
+	lineageTag: 27930680-2826-4cbb-b890-711fe502c8c4
+
+	/// Calculates the distinct count of 'Shipments'[Shipment ID] where the 'Shipments'[Shipment Status] is either 'DELAYED' or 'BLOCKED'.
+	measure '# Shipments at Risk' = DISTINCTCOUNT(Shipments[Shipment ID])
+		formatString: #,##0
+		lineageTag: 5f210370-e747-4a93-9dd1-2a6e70aa4e78
+
+	/// Calculates the total distinct count of 'Shipments'[Shipment ID].
+	measure '# Shipments' = DISTINCTCOUNT(Shipments[Shipment ID])
+		formatString: #,##0
+		lineageTag: 7fbe504e-a0f2-4feb-9a46-4fec5664f300
+
+	/// Calculates the safe division of [# Shipments at Risk] by [# Shipments].
+	measure 'Delay Ratio' = DIVIDE([# Shipments at Risk], [# Shipments])
+		formatString: 0.0%;-0.0%;0.0%
+		lineageTag: 95880661-cf10-404e-9ba7-23af975dde98
+
+	/// Calculates the distinct count of 'Shipments'[Shipment ID] where the 'Shipments'[Shipment Status] is 'IN_TRANSIT'.
+	measure '# Shipments In Transit' = CALCULATE(DISTINCTCOUNT(Shipments[Shipment ID]), Shipments[Shipment Status] = "IN_TRANSIT")
+		formatString: #,##0
+		lineageTag: c9f99ee3-1c02-4b4d-85ec-361974bfa443
+
+	/// Calculates the distinct count of 'Shipments'[Shipment ID] where the 'Shipments'[Shipment Status] is 'DELIVERED'.
+	measure '# Shipments Delivered' = CALCULATE(DISTINCTCOUNT(Shipments[Shipment ID]), Shipments[Shipment Status] = "DELIVERED")
+		formatString: #,##0
+		lineageTag: 1e507aae-0946-4618-a26d-758e535df7c6
+
+	/// Unique surrogate key for a shipment.
+	column ShipmentKey
+		dataType: int64
+		isKey
+		lineageTag: cb2fd152-73df-4455-8dd1-bd2c7eeef63b
+		summarizeBy: none
+		sourceColumn: ShipmentKey
+
+	/// Business identifier for the shipment.
+	column 'Shipment ID'
+		dataType: string
+		lineageTag: bb300193-1bd3-441c-bd06-20d74c2c28ef
+		sourceColumn: Shipment ID
+
+	/// Foreign key to the Incidents table if the shipment is affected by an incident.
+	column IncidentKey
+		dataType: int64
+		lineageTag: 945e374e-ad40-4fbc-b485-b6b6536f585b
+		sourceColumn: IncidentKey
+
+	/// Foreign key to the Locations table for the shipment's origin.
+	column OriginLocationKey
+		dataType: int64
+		lineageTag: 2eb89161-c84b-476d-9e2e-bb2045b05a8d
+		sourceColumn: OriginLocationKey
+
+	/// Foreign key to the Locations table for the shipment's destination.
+	column DestinationLocationKey
+		dataType: int64
+		lineageTag: 9dd045d2-fa25-475c-839a-845b83c05c3f
+		sourceColumn: DestinationLocationKey
+
+	/// Foreign key to the Locations table for the shipment's current location.
+	column CurrentNodeKey
+		dataType: int64
+		lineageTag: a6fb68a1-f9ac-46cc-9e9e-45eb5b623309
+		sourceColumn: CurrentNodeKey
+
+	/// Foreign key to the Carriers table.
+	column CarrierKey
+		dataType: int64
+		lineageTag: 377d2df6-bbfe-49d0-8360-c3572c27ddb4
+		sourceColumn: CarrierKey
+
+	/// Foreign key to the TransportModes table.
+	column TransportModeKey
+		dataType: int64
+		lineageTag: 7c99c626-8370-44a3-badb-d5ebea0e2ace
+		sourceColumn: TransportModeKey
+
+	/// Foreign key to the Calendar table for the expected arrival date.
+	column ExpectedArrivalDateKey
+		dataType: int64
+		lineageTag: f65f89f6-975c-4826-82ba-4324b07d7964
+		sourceColumn: ExpectedArrivalDateKey
+
+	/// Current status of the shipment (e.g., 'IN_TRANSIT', 'DELAYED', 'BLOCKED', 'DELIVERED').
+	column 'Shipment Status'
+		dataType: string
+		lineageTag: 20af266c-4b21-4263-902d-7172e306c0ec
+		sourceColumn: Shipment Status
+
+	/// Auto-stub for HTML field 'Origin' missing from semantic_model
+	column Origin
+		dataType: string
+		lineageTag: 8b83ecf6-aa8d-49cb-a3a2-53520d054122
+		sourceColumn: Origin
+
+	/// Auto-stub for HTML field 'Destination' missing from semantic_model
+	column Destination
+		dataType: string
+		lineageTag: 186e835d-02a5-4893-bb01-adb2e776588e
+		sourceColumn: Destination
+
+	/// Auto-stub for HTML field 'Expected Arrival Time' missing from semantic_model
+	column 'Expected Arrival Time'
+		dataType: string
+		lineageTag: bcc66e43-8599-416b-9ddc-56826e2601ca
+		sourceColumn: Expected Arrival Time
+
+	partition 'Shipments Partition' = m
+		mode: import
+		source =
+				let
+				    Source = Excel.Workbook(File.Contents(DummyDataFolder & "\DummyData.xlsx"), null, true),
+				    Data_Sheet = Source{[Item="Shipments",Kind="Sheet"]}[Data],
+				    #"Promoted Headers" = Table.PromoteHeaders(Data_Sheet, [PromoteAllScalars=true]),
+				    #"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{"ShipmentKey", Int64.Type}, {"Shipment ID", type text}, {"IncidentKey", Int64.Type}, {"OriginLocationKey", Int64.Type}, {"DestinationLocationKey", Int64.Type}, {"CurrentNodeKey", Int64.Type}, {"CarrierKey", Int64.Type}, {"TransportModeKey", Int64.Type}, {"ExpectedArrivalDateKey", Int64.Type}, {"Shipment Status", type text}, {"Origin", type text}, {"Destination", type text}, {"Expected Arrival Time", type text}}, "en-US")
+				in
+				    #"Changed Type"
+
+	annotation PBI_ResultType = Table
+
+	annotation PBI_NavigationStepName = Navigation
+

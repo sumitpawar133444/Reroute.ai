@@ -1,0 +1,126 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/report/3.3.0/schema.json",
+  "themeCollection": {
+    "baseTheme": {
+      "name": "Fluent2-CY26SU08",
+      "reportVersionAtImport": {
+        "visual": "2.12.0",
+        "report": "3.4.0",
+        "page": "2.3.1"
+      },
+      "type": "SharedResources"
+    },
+    "customTheme": {
+      "name": "ReRouteControlTowerDark-8f3c1e2a9b4d47c6.json",
+      "reportVersionAtImport": {
+        "visual": "2.12.0",
+        "report": "3.4.0",
+        "page": "2.3.1"
+      },
+      "type": "RegisteredResources"
+    }
+  },
+  "objects": {
+    "section": [
+      {
+        "properties": {
+          "verticalAlignment": {
+            "expr": {
+              "Literal": {
+                "Value": "'Top'"
+              }
+            }
+          }
+        }
+      }
+    ],
+    "outspacePane": [
+      {
+        "properties": {
+          "expanded": {
+            "expr": {
+              "Literal": {
+                "Value": "false"
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "resourcePackages": [
+    {
+      "name": "SharedResources",
+      "type": "SharedResources",
+      "items": [
+        {
+          "name": "Fluent2-CY26SU08",
+          "path": "BaseThemes/Fluent2-CY26SU08.json",
+          "type": "BaseTheme"
+        }
+      ]
+    },
+    {
+      "name": "RegisteredResources",
+      "type": "RegisteredResources",
+      "items": [
+        {
+          "name": "ReRouteControlTowerDark-8f3c1e2a9b4d47c6.json",
+          "path": "ReRouteControlTowerDark-8f3c1e2a9b4d47c6.json",
+          "type": "CustomTheme"
+        }
+      ]
+    }
+  ],
+  "settings": {
+    "isPersistentUserStateDisabled": true,
+    "useStylableVisualContainerHeader": true,
+    "exportDataMode": "AllowSummarized",
+    "defaultDrillFilterOtherVisuals": true,
+    "allowChangeFilterTypes": true,
+    "useEnhancedTooltips": true,
+    "useDefaultAggregateDisplayName": true
+  },
+  "annotations": [
+    {
+      "name": "pbipInMins.layoutMode",
+      "value": "desktop"
+    },
+    {
+      "name": "pbipInMins.showFilterPane",
+      "value": "false"
+    },
+    {
+      "name": "pbipInMins.showNavigationPane",
+      "value": "true"
+    },
+    {
+      "name": "pbipInMins.persistentFiltersEnabled",
+      "value": "false"
+    },
+    {
+      "name": "pbipInMins.defaultPageId",
+      "value": "story_1"
+    },
+    {
+      "name": "pbipInMins.subtitle",
+      "value": "ReRoute AI · Asia → Singapore → Middle East / Europe · DEMO ENVIRONMENT"
+    },
+    {
+      "name": "pbipInMins.headerBackground",
+      "value": "rgb(20, 28, 36)"
+    },
+    {
+      "name": "pbipInMins.headerTextColor",
+      "value": "rgb(232, 238, 243)"
+    },
+    {
+      "name": "pbipInMins.canvasBackgroundColor",
+      "value": "#141C24"
+    },
+    {
+      "name": "pbipInMins.canvasBackgroundTransparency",
+      "value": "0"
+    }
+  ]
+}

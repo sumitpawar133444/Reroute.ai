@@ -1,0 +1,5 @@
+expression DummyDataFolder = "C:\Users\Sumit Pawar\Downloads\Helios_Brands_Control_Tower\dummy data\" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: bfd43966-b675-4cff-bc82-7a60f7bcbe13
+
+	annotation PBI_ResultType = Text
+
