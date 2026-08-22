@@ -28,19 +28,48 @@ import {
   type OrgPolicy,
   type Scenario,
 } from "./api";
+import { LandingPage } from "./LandingPage";
+import "./landing.css";
 import "./styles.css";
 
 type View = "dashboard" | "incidents" | "approvals" | "simulate" | "network" | "connectors" | "settings";
+
+export function App() {
+  const [path, setPath] = useState(() => window.location.pathname);
+
+  useEffect(() => {
+    const handlePopState = () => setPath(window.location.pathname);
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  const navigate = (nextPath: string) => {
+    window.history.pushState({}, "", nextPath);
+    setPath(window.location.pathname);
+  };
+
+  if (path === "/" || path === "") {
+    return (
+      <LandingPage
+        onOpenApp={() => navigate("/app")}
+        onOpenSimulation={() => navigate("/app?view=simulate")}
+      />
+    );
+  }
+
+  return <ControlTowerApp />;
+}
 
 function money(value: number) {
   return `$${Math.round(value).toLocaleString()}`;
 }
 
-export function App() {
+function ControlTowerApp() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [ready, setReady] = useState(false);
   const [bootError, setBootError] = useState("");
-  const [view, setView] = useState<View>("dashboard");
+  const initialView = new URLSearchParams(window.location.search).get("view");
+  const [view, setView] = useState<View>(initialView === "simulate" ? "simulate" : "dashboard");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [toast, setToast] = useState("");
 
