@@ -9,6 +9,8 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.config import settings
+from app.data_sources import load_network_catalog
 from app.db import SessionLocal, init_db
 from app.models import (
     Carrier,
@@ -23,7 +25,6 @@ from app.models import (
     User,
     Warehouse,
 )
-from app.data_sources import load_network_catalog
 from app.models.enums import OrderStatus, ShipmentStatus
 from app.seed_history import HISTORY_DAYS, build_history
 
@@ -76,7 +77,9 @@ def _order(
     transit_hours: int | None = None,
 ) -> Order:
     product = product_by_id[product_id]
-    order_date = now - timedelta(days=8 if status == OrderStatus.IN_TRANSIT.value else 2)
+    order_date = now - timedelta(
+        days=8 if status == OrderStatus.IN_TRANSIT.value else 2
+    )
     required = now + timedelta(hours=sla_hours)
     return Order(
         order_id=order_id,
@@ -257,7 +260,10 @@ def seed_database(session: Session, *, force: bool = False) -> dict[str, int]:
     ensure_identity(session)
     session.commit()
     counts = seed_counts(session)
-    logger.info("seed complete", extra={"status": "ok", **{f"count_{k}": v for k, v in counts.items()}})
+    logger.info(
+        "seed complete",
+        extra={"status": "ok", **{f"count_{k}": v for k, v in counts.items()}},
+    )
     return counts
 
 
@@ -283,10 +289,15 @@ def seed_counts(session: Session) -> dict[str, int]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Seed the Reroute.ai demo database")
-    parser.add_argument("--reset", action="store_true", help="Drop and recreate all tables before seeding")
+    parser.add_argument(
+        "--reset",
+        action="store_true",
+        help="Drop and recreate all tables before seeding",
+    )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
-    init_db()
+    if settings.resolved_database_url.startswith("sqlite"):
+        init_db()
     with SessionLocal() as session:
         counts = seed_database(session, force=args.reset)
     print("Seeded:", counts)

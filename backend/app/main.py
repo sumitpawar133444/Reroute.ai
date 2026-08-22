@@ -25,7 +25,8 @@ from app.config import settings
 from app.db import SessionLocal, init_db
 from app.errors import AppError
 from app.identity import ensure_identity
-from app.llm import LLMError, ping as ping_llm
+from app.llm import LLMError
+from app.llm import ping as ping_llm
 from app.logging import configure_logging
 from app.models import Customer
 from app.schemas import HealthResponse, LLMPingResponse, LLMStatusResponse
@@ -34,7 +35,10 @@ from app.schemas import HealthResponse, LLMPingResponse, LLMStatusResponse
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     configure_logging(settings.log_level)
-    init_db()
+    # Tests and the local SQLite demo still bootstrap their temporary schema.
+    # PostgreSQL schemas are managed explicitly with Alembic.
+    if settings.resolved_database_url.startswith("sqlite"):
+        init_db()
     with SessionLocal() as session:
         ensure_identity(session)
         session.commit()
@@ -70,7 +74,9 @@ def create_app() -> FastAPI:
     async def handle_app_error(_request: Request, exc: AppError) -> JSONResponse:
         return JSONResponse(
             status_code=exc.status_code,
-            content={"error": {"code": exc.code, "message": exc.message, "extra": exc.extra}},
+            content={
+                "error": {"code": exc.code, "message": exc.message, "extra": exc.extra}
+            },
         )
 
     @app.get("/health", response_model=HealthResponse, tags=["system"])
@@ -78,10 +84,14 @@ def create_app() -> FastAPI:
         customer_count = 0
         try:
             with SessionLocal() as session:
-                customer_count = session.scalar(select(func.count()).select_from(Customer)) or 0
+                customer_count = (
+                    session.scalar(select(func.count()).select_from(Customer)) or 0
+                )
         except OperationalError:
             customer_count = 0
-        db_kind = "postgres" if "postgres" in settings.resolved_database_url else "sqlite"
+        db_kind = (
+            "postgres" if "postgres" in settings.resolved_database_url else "sqlite"
+        )
         return HealthResponse(
             status="ok",
             env=settings.app_env,

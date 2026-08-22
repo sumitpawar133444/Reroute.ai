@@ -25,34 +25,45 @@ Beachhead corridor: **Asia → Singapore → Middle East / Europe** (Singapore, 
 - Node.js 20+
 - pip / npm
 
-## Local setup
+## Backend Environment
 
 ```powershell
-# API
 cd backend
 python -m venv .venv
 .\.venv\Scripts\activate
 pip install -r requirements.txt
+alembic upgrade head
 python -m app.seed --reset
 uvicorn app.main:app --reload --port 8000
 ```
 
+## Creating migrations after model changes
+
+After changing a SQLAlchemy model, generate and review a migration:
+
 ```powershell
-# UI
+cd backend
+uv run --python ..\.venv\Scripts\python.exe -- python -m alembic revision --autogenerate -m "describe the change"
+uv run --python ..\.venv\Scripts\python.exe -- python -m alembic upgrade head
+```
+
+## Frontend Environment
+
+```powershell
 cd frontend
 npm install
 npm run dev
 ```
 
-Open http://localhost:5173 (Vite proxies `/api` to port 8000).
+Open <http://localhost:5173> (Vite proxies `/api` to port 8000).
 
-API docs: http://localhost:8000/docs
+API docs: <http://localhost:8000/docs>
 
-`.env` at the repo root holds LLM keys (`LLM_PROVIDER=anthropic` plus `ANTHROPIC_API_KEY`). The file is gitignored.
+`.env` files at the repo root or in `backend/` are gitignored. Put `DATABASE_URL` and any LLM configuration (`LLM_PROVIDER=anthropic` plus `ANTHROPIC_API_KEY`) there.
 
 ## Demo script (judging)
 
-`AUTH_REQUIRED=false` — open http://localhost:5173 and the planner desk loads as the control-tower lead. No password.
+`AUTH_REQUIRED=false` — open <http://localhost:5173> and the planner desk loads as the control-tower lead. No password.
 
 1. Confirm the corridor **Asia → Singapore → Middle East / Europe** and 90-day delivered volume on the dashboard.
 2. Go to **Simulation**.
@@ -77,7 +88,7 @@ pytest
 docker compose up --build
 ```
 
-API: http://localhost:8000 · UI: http://localhost:8080
+API: <http://localhost:8000> · UI: <http://localhost:8080>
 
 ## Configuration
 
