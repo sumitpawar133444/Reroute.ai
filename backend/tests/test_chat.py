@@ -1,6 +1,3 @@
-from sqlalchemy import func, select
-from fastapi.testclient import TestClient
-
 from app.api.deps import get_db
 from app.config import settings
 from app.llm import LLMCompletion
@@ -8,6 +5,8 @@ from app.main import app
 from app.models import Organization, Shipment, User
 from app.security import hash_password
 from app.seed import seed_database
+from fastapi.testclient import TestClient
+from sqlalchemy import func, select
 
 
 def _client(session):
@@ -32,11 +31,32 @@ def _token(client, email="coordinator@reroute.ai"):
     return response.json()["access_token"]
 
 
-def test_chat_requires_bearer_token(session):
+def test_chat_works_without_token_in_demo_mode(session, monkeypatch):
+    monkeypatch.setattr(settings, "auth_required", False, raising=False)
     seed_database(session)
     client = _client(session)
     try:
-        response = client.post("/api/chat", json={"message": "Give me a dashboard summary"})
+        # In demo mode (AUTH_REQUIRED=false), chat should work without a token
+        response = client.post(
+            "/api/chat", json={"message": "Give me a dashboard summary"}
+        )
+        assert response.status_code == 200
+        body = response.json()
+        assert body["intent"] == "dashboard.summary"
+        assert body["read_only"] is True
+        assert body["answer"]
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_chat_requires_bearer_token(session, monkeypatch):
+    monkeypatch.setattr(settings, "auth_required", True, raising=False)
+    seed_database(session)
+    client = _client(session)
+    try:
+        response = client.post(
+            "/api/chat", json={"message": "Give me a dashboard summary"}
+        )
         assert response.status_code == 401
     finally:
         app.dependency_overrides.clear()
@@ -67,7 +87,9 @@ def test_chat_rejects_actions_without_calling_llm(session, monkeypatch):
     seed_database(session)
     client = _client(session)
     calls = []
-    monkeypatch.setattr("app.api.chat.complete", lambda *args, **kwargs: calls.append(args))
+    monkeypatch.setattr(
+        "app.api.chat.complete", lambda *args, **kwargs: calls.append(args)
+    )
     try:
         token = _token(client)
         response = client.post(
