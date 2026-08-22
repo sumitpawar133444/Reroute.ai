@@ -27,10 +27,16 @@ def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+DEFAULT_ORG_ID = "ORG-001"
+
+
 class Customer(Base):
     __tablename__ = "customers"
 
     customer_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    org_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.org_id"), nullable=False, default=DEFAULT_ORG_ID, index=True
+    )
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     priority: Mapped[str] = mapped_column(String(16), nullable=False, default=Priority.STANDARD.value)
     region: Mapped[str] = mapped_column(String(64), nullable=False)
@@ -43,6 +49,9 @@ class Product(Base):
     __tablename__ = "products"
 
     product_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    org_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.org_id"), nullable=False, default=DEFAULT_ORG_ID, index=True
+    )
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     category: Mapped[str] = mapped_column(String(64), nullable=False)
     unit_value: Mapped[float] = mapped_column(Float, nullable=False)
@@ -58,6 +67,9 @@ class Warehouse(Base):
     __tablename__ = "warehouses"
 
     warehouse_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    org_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.org_id"), nullable=False, default=DEFAULT_ORG_ID, index=True
+    )
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     location: Mapped[str] = mapped_column(String(128), nullable=False)
     country: Mapped[str] = mapped_column(String(64), nullable=False)
@@ -70,6 +82,9 @@ class Inventory(Base):
     __tablename__ = "inventory"
 
     inventory_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    org_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.org_id"), nullable=False, default=DEFAULT_ORG_ID, index=True
+    )
     warehouse_id: Mapped[str] = mapped_column(ForeignKey("warehouses.warehouse_id"), nullable=False)
     product_id: Mapped[str] = mapped_column(ForeignKey("products.product_id"), nullable=False)
     available_quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
@@ -84,6 +99,9 @@ class Carrier(Base):
     __tablename__ = "carriers"
 
     carrier_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    org_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.org_id"), nullable=False, default=DEFAULT_ORG_ID, index=True
+    )
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     supported_modes: Mapped[list[Any]] = mapped_column(JSON, nullable=False)
     supported_regions: Mapped[list[Any]] = mapped_column(JSON, nullable=False)
@@ -100,6 +118,9 @@ class Route(Base):
     __tablename__ = "routes"
 
     route_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    org_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.org_id"), nullable=False, default=DEFAULT_ORG_ID, index=True
+    )
     origin: Mapped[str] = mapped_column(String(128), nullable=False)
     destination: Mapped[str] = mapped_column(String(128), nullable=False)
     intermediate_nodes: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
@@ -119,6 +140,9 @@ class Order(Base):
     __tablename__ = "orders"
 
     order_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    org_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.org_id"), nullable=False, default=DEFAULT_ORG_ID, index=True
+    )
     customer_id: Mapped[str] = mapped_column(ForeignKey("customers.customer_id"), nullable=False)
     product_id: Mapped[str] = mapped_column(ForeignKey("products.product_id"), nullable=False)
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -140,6 +164,9 @@ class Shipment(Base):
     __tablename__ = "shipments"
 
     shipment_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    org_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.org_id"), nullable=False, default=DEFAULT_ORG_ID, index=True
+    )
     order_id: Mapped[str] = mapped_column(ForeignKey("orders.order_id"), nullable=False)
     origin: Mapped[str] = mapped_column(String(128), nullable=False)
     destination: Mapped[str] = mapped_column(String(128), nullable=False)
@@ -162,6 +189,9 @@ class DisruptionEvent(Base):
     __tablename__ = "disruption_events"
 
     event_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    org_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.org_id"), nullable=False, default=DEFAULT_ORG_ID, index=True
+    )
     event_type: Mapped[str] = mapped_column(String(32), nullable=False, default=EventType.PORT_CLOSURE.value)
     location: Mapped[str] = mapped_column(String(128), nullable=False)
     severity: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
@@ -180,6 +210,9 @@ class Incident(Base):
     __tablename__ = "incidents"
 
     incident_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    org_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.org_id"), nullable=False, default=DEFAULT_ORG_ID, index=True
+    )
     event_id: Mapped[str] = mapped_column(ForeignKey("disruption_events.event_id"), nullable=False)
     severity: Mapped[str] = mapped_column(String(16), nullable=False, default=Severity.MEDIUM.value)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default=IncidentStatus.OPEN.value)
@@ -205,6 +238,9 @@ class Decision(Base):
     __tablename__ = "decisions"
 
     decision_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    org_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.org_id"), nullable=False, default=DEFAULT_ORG_ID, index=True
+    )
     incident_id: Mapped[str] = mapped_column(ForeignKey("incidents.incident_id"), nullable=False)
     shipment_id: Mapped[Optional[str]] = mapped_column(ForeignKey("shipments.shipment_id"), nullable=True)
     recommended_action: Mapped[str] = mapped_column(String(128), nullable=False)
@@ -229,6 +265,9 @@ class Approval(Base):
     __tablename__ = "approvals"
 
     approval_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    org_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.org_id"), nullable=False, default=DEFAULT_ORG_ID, index=True
+    )
     incident_id: Mapped[str] = mapped_column(ForeignKey("incidents.incident_id"), nullable=False)
     additional_cost: Mapped[float] = mapped_column(Float, nullable=False, default=0)
     risk_level: Mapped[str] = mapped_column(String(16), nullable=False, default=Severity.MEDIUM.value)
@@ -247,6 +286,9 @@ class InventoryTransfer(Base):
     __tablename__ = "inventory_transfers"
 
     transfer_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    org_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.org_id"), nullable=False, default=DEFAULT_ORG_ID, index=True
+    )
     incident_id: Mapped[str] = mapped_column(ForeignKey("incidents.incident_id"), nullable=False)
     product_id: Mapped[str] = mapped_column(ForeignKey("products.product_id"), nullable=False)
     from_warehouse_id: Mapped[str] = mapped_column(ForeignKey("warehouses.warehouse_id"), nullable=False)
@@ -263,6 +305,9 @@ class AuditEvent(Base):
     __tablename__ = "audit_events"
 
     audit_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    org_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.org_id"), nullable=False, default=DEFAULT_ORG_ID, index=True
+    )
     incident_id: Mapped[Optional[str]] = mapped_column(ForeignKey("incidents.incident_id"), nullable=True)
     timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)
     actor: Mapped[str] = mapped_column(String(64), nullable=False)

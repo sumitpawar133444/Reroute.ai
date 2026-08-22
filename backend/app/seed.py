@@ -25,6 +25,7 @@ from app.models import (
     User,
     Warehouse,
 )
+from app.models.entities import DEFAULT_ORG_ID
 from app.models.enums import OrderStatus, ShipmentStatus
 from app.seed_history import HISTORY_DAYS, build_history
 
@@ -50,6 +51,7 @@ def _inventory_rows(stock_matrix: dict) -> list[Inventory]:
             rows.append(
                 Inventory(
                     inventory_id=f"INV-{index:03d}",
+                    org_id=DEFAULT_ORG_ID,
                     warehouse_id=warehouse_id,
                     product_id=product_id,
                     available_quantity=available,
@@ -83,6 +85,7 @@ def _order(
     required = now + timedelta(hours=sla_hours)
     return Order(
         order_id=order_id,
+        org_id=DEFAULT_ORG_ID,
         customer_id=customer_id,
         product_id=product_id,
         quantity=quantity,
@@ -124,13 +127,24 @@ def seed_database(session: Session, *, force: bool = False) -> dict[str, int]:
             Base.metadata.drop_all(bind=bind)
         Base.metadata.create_all(bind=bind)
 
+        # Re-stamp alembic version table since DROP SCHEMA CASCADE / drop_all removes it
+        from alembic import command
+        from alembic.config import Config
+
+        cfg = Config("alembic.ini")
+        command.ensure_version(cfg)
+        command.stamp(cfg, "head")
+
     now = _now()
+    ensure_identity(session)
     catalog = load_network_catalog()
-    session.add_all(Customer(**row) for row in catalog.CUSTOMERS)
-    session.add_all(Product(**row) for row in catalog.PRODUCTS)
-    session.add_all(Warehouse(**row) for row in catalog.WAREHOUSES)
-    session.add_all(Carrier(**row) for row in catalog.CARRIERS)
-    session.add_all(Route(**row) for row in catalog.ROUTES)
+    session.add_all(Customer(org_id=DEFAULT_ORG_ID, **row) for row in catalog.CUSTOMERS)
+    session.add_all(Product(org_id=DEFAULT_ORG_ID, **row) for row in catalog.PRODUCTS)
+    session.add_all(
+        Warehouse(org_id=DEFAULT_ORG_ID, **row) for row in catalog.WAREHOUSES
+    )
+    session.add_all(Carrier(org_id=DEFAULT_ORG_ID, **row) for row in catalog.CARRIERS)
+    session.add_all(Route(org_id=DEFAULT_ORG_ID, **row) for row in catalog.ROUTES)
     session.flush()
     session.add_all(_inventory_rows(catalog.STOCK_MATRIX))
 
@@ -157,6 +171,7 @@ def seed_database(session: Session, *, force: bool = False) -> dict[str, int]:
         )
         shipments.append(
             Shipment(
+                org_id=DEFAULT_ORG_ID,
                 shipment_id=spec["shipment_id"],
                 order_id=spec["order_id"],
                 origin=spec["origin"],
@@ -208,6 +223,7 @@ def seed_database(session: Session, *, force: bool = False) -> dict[str, int]:
         )
         shipments.append(
             Shipment(
+                org_id=DEFAULT_ORG_ID,
                 shipment_id=shipment_id,
                 order_id=order_id,
                 origin=origin,
@@ -252,6 +268,8 @@ def seed_database(session: Session, *, force: bool = False) -> dict[str, int]:
         )
 
     history_orders, history_shipments = build_history(now=now)
+    for row in (*history_orders, *history_shipments):
+        row.org_id = DEFAULT_ORG_ID
     orders.extend(history_orders)
     session.add_all(orders)
     session.flush()

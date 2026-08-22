@@ -29,6 +29,7 @@ import {
   type Scenario,
 } from "./api";
 import { LandingPage } from "./LandingPage";
+import { ChatAssistant } from "./ChatAssistant";
 import "./landing.css";
 import "./styles.css";
 
@@ -145,6 +146,7 @@ function ControlTowerApp() {
       </nav>
       <main className="main">
         {toast && <div className="toast">{toast}</div>}
+        <ChatAssistant />
         {selectedId ? (
           <IncidentDetailPage id={selectedId} onBack={() => setSelectedId(null)} />
         ) : view === "dashboard" ? (

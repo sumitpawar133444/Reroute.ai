@@ -39,6 +39,16 @@ def get_current_user(
     return user
 
 
+def require_authenticated_user(
+    db: Session = Depends(get_db),
+    creds: HTTPAuthorizationCredentials | None = Depends(bearer),
+) -> User:
+    """Require a bearer token even when local demo auth is enabled."""
+    if creds is None:
+        raise AppError("UNAUTHORIZED", "Sign in required", 401)
+    return get_current_user(db=db, creds=creds)
+
+
 def require_roles(*roles: UserRole) -> Callable[..., User]:
     allowed = {role.value for role in roles}
 
