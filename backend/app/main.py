@@ -36,7 +36,12 @@ async def lifespan(app: FastAPI):
     configure_logging(settings.log_level)
     init_db()
     with SessionLocal() as session:
-        ensure_identity(session)
+        if settings.seed_on_start:
+            from app.seed import seed_database
+
+            seed_database(session, force=False)
+        else:
+            ensure_identity(session)
         session.commit()
     yield
 
@@ -51,9 +56,11 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
+        allow_origin_regex=settings.cors_origin_regex_value,
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["X-Request-ID"],
     )
 
     @app.middleware("http")

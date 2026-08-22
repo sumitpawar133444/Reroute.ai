@@ -1,5 +1,14 @@
 const TOKEN_KEY = "reroute.token";
 
+export function apiBase(): string {
+  const raw = (import.meta.env.VITE_API_BASE_URL as string | undefined) || "";
+  return raw.replace(/\/$/, "");
+}
+
+function apiUrl(path: string) {
+  return `${apiBase()}${path}`;
+}
+
 export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
 }
@@ -16,7 +25,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
     ...(init?.headers as Record<string, string> | undefined),
   };
   if (token) headers.Authorization = `Bearer ${token}`;
-  const response = await fetch(path, { ...init, headers });
+  const response = await fetch(apiUrl(path), { ...init, headers });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
     const message = body?.error?.message || response.statusText;
