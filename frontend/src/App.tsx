@@ -17,6 +17,7 @@ import { LandingPage } from "./LandingPage";
 import { ChatAssistant } from "./ChatAssistant";
 import { relative } from "./lib/format";
 import { COMMAND_EXAMPLES } from "./lib/command";
+import { applyTheme, getStoredTheme, nextTheme, type Theme } from "./lib/theme";
 import { AnalyticsPage } from "./pages/Analytics";
 import { ApprovalsPage } from "./pages/Approvals";
 import { AuditPage } from "./pages/Audit";
@@ -32,6 +33,8 @@ import { PoliciesPage } from "./pages/Policies";
 import { RecommendationsPage } from "./pages/Recommendations";
 import { ShipmentsPage } from "./pages/Shipments";
 import { SimulationPage } from "./pages/Simulation";
+import { BrandLogo } from "./ui/BrandLogo";
+import { ThemeToggle } from "./ui/ThemeToggle";
 import "./landing.css";
 import "./styles.css";
 import type { View } from "./types";
@@ -83,12 +86,19 @@ function viewFromSearch(search: string): View {
 
 export function App() {
   const [path, setPath] = useState(() => window.location.pathname);
+  const [theme, setTheme] = useState<Theme>(getStoredTheme);
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
 
   useEffect(() => {
     const onPop = () => setPath(window.location.pathname);
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
+
+  const toggleTheme = () => setTheme((current) => nextTheme(current));
 
   const navigate = (nextPath: string) => {
     window.history.pushState({}, "", nextPath);
@@ -98,6 +108,8 @@ export function App() {
   if (path === "/" || path === "") {
     return (
       <LandingPage
+        theme={theme}
+        onToggleTheme={toggleTheme}
         onOpenApp={() => navigate("/app?auth=login")}
         onOpenSimulation={() => navigate("/app?view=simulate&auth=login")}
         onOpenAnalytics={() => navigate("/app?view=analytics&auth=login")}
@@ -105,10 +117,18 @@ export function App() {
     );
   }
 
-  return <ControlTowerApp onLeave={() => navigate("/")} />;
+  return <ControlTowerApp theme={theme} onToggleTheme={toggleTheme} onLeave={() => navigate("/")} />;
 }
 
-function ControlTowerApp({ onLeave }: { onLeave: () => void }) {
+function ControlTowerApp({
+  theme,
+  onToggleTheme,
+  onLeave,
+}: {
+  theme: Theme;
+  onToggleTheme: () => void;
+  onLeave: () => void;
+}) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [ready, setReady] = useState(false);
   const [bootError, setBootError] = useState("");
@@ -206,6 +226,8 @@ function ControlTowerApp({ onLeave }: { onLeave: () => void }) {
   if (!user) {
     return (
       <LoginPage
+        theme={theme}
+        onToggleTheme={onToggleTheme}
         hint={bootError}
         onAuthed={(next) => {
           setUser(next);
@@ -222,11 +244,12 @@ function ControlTowerApp({ onLeave }: { onLeave: () => void }) {
     <div className="app">
       <header className="topbar">
         <div className="brand-lockup">
-          <div className="brand">ReRoute <span>AI</span></div>
+          <BrandLogo variant="compact" />
           <div className="brand-sub">AI Supply Chain Control Tower</div>
         </div>
         <div className="corridor-chip">{dashboard?.corridor || "Asia → Singapore → Middle East / Europe"}</div>
         <div className="top-right">
+          <ThemeToggle theme={theme} onToggle={onToggleTheme} />
           <span className="live-dot" title="Demo environment with live engine state">Live</span>
           <span className="sub" style={{ margin: 0 }}>AI Active</span>
           <span className="sub" style={{ margin: 0 }}>Last sync {lastSync ? relative(lastSync) : "n/a"}</span>
@@ -392,7 +415,17 @@ function SettingsPage({ user }: { user: AuthUser }) {
   );
 }
 
-function LoginPage({ hint, onAuthed }: { hint: string; onAuthed: (user: AuthUser) => void }) {
+function LoginPage({
+  theme,
+  onToggleTheme,
+  hint,
+  onAuthed,
+}: {
+  theme: Theme;
+  onToggleTheme: () => void;
+  hint: string;
+  onAuthed: (user: AuthUser) => void;
+}) {
   const [email, setEmail] = useState("coordinator@reroute.ai");
   const [password, setPassword] = useState("RerouteDemo!2026");
   const [error, setError] = useState(hint);
@@ -413,8 +446,11 @@ function LoginPage({ hint, onAuthed }: { hint: string; onAuthed: (user: AuthUser
   };
   return (
     <div className="login-shell">
+      <div className="login-theme-controls">
+        <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+      </div>
       <form className="card login-card" onSubmit={submit}>
-        <div className="brand">ReRoute <span>AI</span></div>
+        <BrandLogo />
         <h1>Control Tower</h1>
         <p className="sub">Helios Brands disruption desk. Judges can continue as the control-tower lead without a password.</p>
         {error && <p className="error">{error}</p>}
