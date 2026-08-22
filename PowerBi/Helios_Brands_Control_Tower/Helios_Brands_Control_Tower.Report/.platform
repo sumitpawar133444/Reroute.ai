@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Report",
+    "displayName": "Helios_Brands_Control_Tower"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "38823dc8-7ff0-4ddb-9682-31bc4a7d4b20"
+  }
+}

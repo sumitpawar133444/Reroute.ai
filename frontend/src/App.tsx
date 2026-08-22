@@ -17,6 +17,7 @@ import { LandingPage } from "./LandingPage";
 import { ChatAssistant } from "./ChatAssistant";
 import { relative } from "./lib/format";
 import { COMMAND_EXAMPLES } from "./lib/command";
+import { AnalyticsPage } from "./pages/Analytics";
 import { ApprovalsPage } from "./pages/Approvals";
 import { AuditPage } from "./pages/Audit";
 import { CommandPage } from "./pages/Command";
@@ -40,6 +41,7 @@ const NAV: { group: string; items: { id: View; label: string }[] }[] = [
     group: "Control tower",
     items: [
       { id: "overview", label: "Overview" },
+      { id: "analytics", label: "Analytics" },
       { id: "incidents", label: "Incidents" },
       { id: "shipments", label: "Shipments" },
       { id: "network", label: "Network" },
@@ -98,6 +100,7 @@ export function App() {
       <LandingPage
         onOpenApp={() => navigate("/app?auth=login")}
         onOpenSimulation={() => navigate("/app?view=simulate&auth=login")}
+        onOpenAnalytics={() => navigate("/app?view=analytics&auth=login")}
       />
     );
   }
@@ -279,7 +282,7 @@ function ControlTowerApp({ onLeave }: { onLeave: () => void }) {
           </button>
         </div>
       </nav>
-      <main className="main">
+      <main className={`main ${view === "analytics" && !selectedId ? "main-analytics" : ""}`}>
         <div className="status-strip">
           <span className="live-dot">AI control tower active</span>
           <span>Network: <strong>Asia → Europe</strong></span>
@@ -310,6 +313,8 @@ function ControlTowerApp({ onLeave }: { onLeave: () => void }) {
           />
         ) : view === "overview" ? (
           <OverviewPage executive={executive} onOpen={openIncident} onNavigate={go} />
+        ) : view === "analytics" ? (
+          <AnalyticsPage />
         ) : view === "incidents" ? (
           <IncidentsPage onOpen={setSelectedId} />
         ) : view === "shipments" ? (

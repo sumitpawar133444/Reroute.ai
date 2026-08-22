@@ -1,0 +1,106 @@
+relationship Incidents_LocationKey__Locations_LocationKey
+	isActive: false
+	fromColumn: Incidents.LocationKey
+	toColumn: Locations.LocationKey
+
+relationship Incidents_CreatedDateKey__Calendar_DateKey
+	isActive: false
+	fromColumn: Incidents.CreatedDateKey
+	toColumn: Calendar.DateKey
+
+relationship Shipments_IncidentKey__Incidents_IncidentKey
+	isActive: false
+	fromColumn: Shipments.IncidentKey
+	toColumn: Incidents.IncidentKey
+
+relationship Shipments_CurrentNodeKey__Locations_LocationKey
+	fromColumn: Shipments.CurrentNodeKey
+	toColumn: Locations.LocationKey
+
+relationship Shipments_OriginLocationKey__Locations_LocationKey
+	isActive: false
+	fromColumn: Shipments.OriginLocationKey
+	toColumn: Locations.LocationKey
+
+relationship Shipments_DestinationLocationKey__Locations_LocationKey
+	isActive: false
+	fromColumn: Shipments.DestinationLocationKey
+	toColumn: Locations.LocationKey
+
+relationship Shipments_CarrierKey__Carriers_CarrierKey
+	fromColumn: Shipments.CarrierKey
+	toColumn: Carriers.CarrierKey
+
+relationship Shipments_TransportModeKey__TransportModes_TransportModeKey
+	fromColumn: Shipments.TransportModeKey
+	toColumn: TransportModes.TransportModeKey
+
+relationship Shipments_ExpectedArrivalDateKey__Calendar_DateKey
+	fromColumn: Shipments.ExpectedArrivalDateKey
+	toColumn: Calendar.DateKey
+
+relationship Orders_ShipmentKey__Shipments_ShipmentKey
+	fromColumn: Orders.ShipmentKey
+	toColumn: Shipments.ShipmentKey
+
+relationship Orders_CustomerKey__Customers_CustomerKey
+	fromColumn: Orders.CustomerKey
+	toColumn: Customers.CustomerKey
+
+relationship Orders_ProductKey__Products_ProductKey
+	fromColumn: Orders.ProductKey
+	toColumn: Products.ProductKey
+
+relationship Inventory_DateKey__Calendar_DateKey
+	fromColumn: Inventory.DateKey
+	toColumn: Calendar.DateKey
+
+relationship Inventory_WarehouseLocationKey__Locations_LocationKey
+	fromColumn: Inventory.WarehouseLocationKey
+	toColumn: Locations.LocationKey
+
+relationship Inventory_ProductKey__Products_ProductKey
+	fromColumn: Inventory.ProductKey
+	toColumn: Products.ProductKey
+
+relationship InventoryTransfers_IncidentKey__Incidents_IncidentKey
+	fromColumn: InventoryTransfers.IncidentKey
+	toColumn: Incidents.IncidentKey
+
+relationship InventoryTransfers_ProductKey__Products_ProductKey
+	fromColumn: InventoryTransfers.ProductKey
+	toColumn: Products.ProductKey
+
+relationship InventoryTransfers_FromWarehouseKey__Locations_LocationKey
+	fromColumn: InventoryTransfers.FromWarehouseKey
+	toColumn: Locations.LocationKey
+
+relationship InventoryTransfers_ToWarehouseKey__Locations_LocationKey
+	isActive: false
+	fromColumn: InventoryTransfers.ToWarehouseKey
+	toColumn: Locations.LocationKey
+
+relationship InventoryTransfers_TransferDateKey__Calendar_DateKey
+	fromColumn: InventoryTransfers.TransferDateKey
+	toColumn: Calendar.DateKey
+
+relationship AIDecisions_IncidentKey__Incidents_IncidentKey
+	fromColumn: AIDecisions.IncidentKey
+	toColumn: Incidents.IncidentKey
+
+relationship AIDecisions_DecisionDateKey__Calendar_DateKey
+	fromColumn: AIDecisions.DecisionDateKey
+	toColumn: Calendar.DateKey
+
+relationship Approvals_IncidentKey__Incidents_IncidentKey
+	fromColumn: Approvals.IncidentKey
+	toColumn: Incidents.IncidentKey
+
+relationship Approvals_RequestDateKey__Calendar_DateKey
+	fromColumn: Approvals.RequestDateKey
+	toColumn: Calendar.DateKey
+
+relationship AuditLogs_IncidentKey__Incidents_IncidentKey
+	fromColumn: AuditLogs.IncidentKey
+	toColumn: Incidents.IncidentKey
+

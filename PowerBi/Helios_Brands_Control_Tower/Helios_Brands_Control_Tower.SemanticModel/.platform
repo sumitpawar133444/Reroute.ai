@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SemanticModel",
+    "displayName": "Helios_Brands_Control_Tower"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "3042ddc4-ec4d-4011-a0ed-c7510f022175"
+  }
+}

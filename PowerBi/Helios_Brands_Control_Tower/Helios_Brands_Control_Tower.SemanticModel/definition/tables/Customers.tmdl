@@ -1,0 +1,51 @@
+/// A dimension for all customers of Helios Brands.
+table Customers
+	lineageTag: b915d5ae-0d6c-4e1a-93e2-ebdca410ff59
+
+	/// Unique surrogate key for a customer.
+	column CustomerKey
+		dataType: int64
+		isKey
+		lineageTag: be409aea-c68b-49ba-abc4-3722ab5293de
+		summarizeBy: none
+		sourceColumn: CustomerKey
+
+	/// The name of the customer.
+	column 'Customer Name'
+		dataType: string
+		lineageTag: d90b243e-cd9b-47a1-918a-233a4a7868a6
+		sourceColumn: Customer Name
+
+	/// The customer's Service Level Agreement tier (e.g., 'GOLD', 'SILVER', 'BRONZE').
+	column 'SLA Tier'
+		dataType: string
+		lineageTag: 1cfe6dfc-6b7d-4d5a-b021-989c6f6f9c7c
+		sourceColumn: SLA Tier
+
+	/// The priority level of the customer.
+	column 'Customer Priority'
+		dataType: string
+		lineageTag: 1b3824ad-9646-4473-b5a0-185519dedc02
+		sourceColumn: Customer Priority
+
+	/// Contact email for the customer, used for RLS.
+	column Email
+		dataType: string
+		lineageTag: eb045b3f-e79f-4f9a-8491-4900573076d2
+		sourceColumn: Email
+
+	partition 'Customers Partition' = m
+		mode: import
+		source =
+				let
+				    Source = Excel.Workbook(File.Contents(DummyDataFolder & "\DummyData.xlsx"), null, true),
+				    Data_Sheet = Source{[Item="Customers",Kind="Sheet"]}[Data],
+				    #"Promoted Headers" = Table.PromoteHeaders(Data_Sheet, [PromoteAllScalars=true]),
+				    #"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{"CustomerKey", Int64.Type}, {"Customer Name", type text}, {"SLA Tier", type text}, {"Customer Priority", type text}, {"Email", type text}}, "en-US")
+				in
+				    #"Changed Type"
+
+	annotation PBI_ResultType = Table
+
+	annotation PBI_NavigationStepName = Navigation
+

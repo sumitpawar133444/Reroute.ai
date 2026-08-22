@@ -1,0 +1,97 @@
+/// A standard date dimension for time-based analysis. Marked as the date table.
+table Calendar
+	lineageTag: 58f2b4ea-6073-42fd-a1e8-08ee16912399
+
+	/// Unique surrogate key for the date, in YYYYMMDD format.
+	column DateKey
+		dataType: int64
+		isKey
+		lineageTag: 8808e273-dc0c-43f2-9372-99eef2334c34
+		summarizeBy: none
+		sourceColumn: DateKey
+
+	/// The full date, used for relationships.
+	column Date
+		dataType: dateTime
+		lineageTag: 36102dd8-df65-4687-bf2a-7e967e08d39a
+		sourceColumn: Date
+
+	/// The calendar year.
+	column Year
+		dataType: int64
+		lineageTag: f08c2c22-30ec-4328-a38b-a41391a42427
+		sourceColumn: Year
+
+	/// The calendar quarter (e.g., 'Q1').
+	column Quarter
+		dataType: string
+		lineageTag: 3a719f6d-aec7-4efe-bfba-6db93088117a
+		sourceColumn: Quarter
+		sortByColumn: 'Quarter Number'
+
+	/// The numeric sort order for Quarter (1-4).
+	column 'Quarter Number'
+		dataType: int64
+		lineageTag: e7e5002b-e9c8-4d6b-a942-262891ed3162
+		sourceColumn: Quarter Number
+
+	/// The full name of the month (e.g., 'January').
+	column 'Month Name'
+		dataType: string
+		lineageTag: 1d9b8c0d-8fb0-4d06-9175-70f6cd89181b
+		sourceColumn: Month Name
+		sortByColumn: 'Month Number'
+
+	/// The numeric sort order for Month Name (1-12).
+	column 'Month Number'
+		dataType: int64
+		lineageTag: b501df56-af7c-4eed-8a66-fbf49c039b75
+		sourceColumn: Month Number
+
+	/// Year and month combination (e.g., '2023-Jan').
+	column Year-Month
+		dataType: string
+		lineageTag: f26011d4-fcff-48a2-b20b-578e9885e8cf
+		sourceColumn: Year-Month
+		sortByColumn: YearMonthSort
+
+	/// Numeric sort key for Year-Month (e.g., 202301).
+	column YearMonthSort
+		dataType: int64
+		lineageTag: ed30070f-d7cf-4fda-8901-5fef3891e1a0
+		sourceColumn: YearMonthSort
+
+	hierarchy 'Date Hierarchy'
+		lineageTag: a084dd9d-5645-4c4f-a0d5-16415e75f92c
+
+		level Year
+			lineageTag: b84b94c7-a5cc-4a99-a94a-a7eb2774c1de
+			column: Year
+
+		level Quarter
+			lineageTag: 57f9d4ce-5761-457c-bd72-5c6d5a447c9c
+			column: Quarter
+
+		level 'Month Name'
+			lineageTag: e4056645-d5e2-4b48-8958-3300b4c4ddc5
+			column: 'Month Name'
+
+		level Date
+			lineageTag: 9225482a-fc7c-49c5-b494-202482a64bcc
+			column: Date
+
+	partition 'Calendar Partition' = m
+		mode: import
+		source =
+				let
+				    Source = Excel.Workbook(File.Contents(DummyDataFolder & "\DummyData.xlsx"), null, true),
+				    Data_Sheet = Source{[Item="Calendar",Kind="Sheet"]}[Data],
+				    #"Promoted Headers" = Table.PromoteHeaders(Data_Sheet, [PromoteAllScalars=true]),
+				    #"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{"DateKey", Int64.Type}, {"Date", type datetime}, {"Year", Int64.Type}, {"Quarter", type text}, {"Quarter Number", Int64.Type}, {"Month Name", type text}, {"Month Number", Int64.Type}, {"Year-Month", type text}, {"YearMonthSort", Int64.Type}}, "en-US")
+				in
+				    #"Changed Type"
+
+	annotation PBI_ResultType = Table
+
+	annotation PBI_NavigationStepName = Navigation
+

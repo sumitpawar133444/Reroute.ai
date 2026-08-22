@@ -1,0 +1,100 @@
+/// A log of all approval requests for AI decisions that require human intervention.
+table Approvals
+	lineageTag: b643b5cb-3ef2-48e2-80c1-830a337c90d3
+
+	/// Calculates the distinct count of 'Approvals'[Approval ID] where the 'Approvals'[Approval Status] is 'PENDING'.
+	measure '# Pending Approvals' = CALCULATE(DISTINCTCOUNT(Approvals[Approval ID]), Approvals[Approval Status] = "PENDING")
+		formatString: #,##0
+		lineageTag: 229ef0d0-3b91-4887-a55b-81d786e1fee6
+
+	/// Calculates the average of 'Approvals'[SLA Recovery] for all approvals in the current context.
+	measure 'Total SLA Recovery' = AVERAGE(Approvals[SLA Recovery])
+		formatString: #,##0
+		lineageTag: 71adeb86-5b9b-4503-bacb-85e32c94dcc8
+
+	/// Auto-stub for HTML field 'SLA Recovery (Approvals)' missing from semantic_model
+	measure 'SLA Recovery (Approvals)' = SUM(Approvals[Additional Cost])
+		formatString: #,##0
+		lineageTag: cf14e4dd-6b47-49cd-814b-0e4ba4d6e7db
+
+	/// Unique surrogate key for an approval request.
+	column ApprovalKey
+		dataType: int64
+		isKey
+		lineageTag: 6cba7569-d988-4d53-b196-c6a525c1ebbe
+		summarizeBy: none
+		sourceColumn: ApprovalKey
+
+	/// Business identifier for the approval request.
+	column 'Approval ID'
+		dataType: string
+		lineageTag: 7419b3df-6e14-4c80-88e2-fecfb536ec52
+		sourceColumn: Approval ID
+
+	/// Foreign key to the incident this approval relates to.
+	column IncidentKey
+		dataType: int64
+		lineageTag: 19112119-aea0-4a17-bc18-4c02f859c30b
+		sourceColumn: IncidentKey
+
+	/// Foreign key to the Calendar table for the approval request date.
+	column RequestDateKey
+		dataType: int64
+		lineageTag: f28ad4f1-3aa1-4735-a1b3-8cf2b0eea370
+		sourceColumn: RequestDateKey
+
+	/// Current status of the approval (e.g., 'PENDING', 'APPROVED', 'REJECTED').
+	column 'Approval Status'
+		dataType: string
+		lineageTag: f5db7293-6e43-4393-830d-111c2cddb431
+		sourceColumn: Approval Status
+
+	/// The person or system responsible for the approval (e.g., 'Planner', 'System').
+	column Actor
+		dataType: string
+		lineageTag: e297d1cf-598a-451c-9791-d5c68faa8bfd
+		sourceColumn: Actor
+
+	/// The cost associated with the action being approved.
+	column 'Additional Cost'
+		dataType: double
+		lineageTag: 3f1412ab-d8bb-4f56-8d7d-8a871c6d4de1
+		summarizeBy: sum
+		sourceColumn: Additional Cost
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	/// The estimated percentage of SLA compliance that will be recovered if approved.
+	column 'SLA Recovery'
+		dataType: double
+		lineageTag: 1baf9322-3d19-4816-a6e0-97463f63b647
+		summarizeBy: sum
+		sourceColumn: SLA Recovery
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	/// The risk level associated with the approval decision.
+	column 'Risk Level'
+		dataType: string
+		lineageTag: 65298500-c8c0-4066-9fad-7f621bfee347
+		sourceColumn: Risk Level
+
+	partition 'Approvals Partition' = m
+		mode: import
+		source =
+				let
+				    Source = Excel.Workbook(File.Contents(DummyDataFolder & "\DummyData.xlsx"), null, true),
+				    Data_Sheet = Source{[Item="Approvals",Kind="Sheet"]}[Data],
+				    #"Promoted Headers" = Table.PromoteHeaders(Data_Sheet, [PromoteAllScalars=true]),
+				    #"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{"ApprovalKey", Int64.Type}, {"Approval ID", type text}, {"IncidentKey", Int64.Type}, {"RequestDateKey", Int64.Type}, {"Approval Status", type text}, {"Actor", type text}, {"Additional Cost", type number}, {"SLA Recovery", type number}, {"Risk Level", type text}}, "en-US")
+				in
+				    #"Changed Type"
+
+	annotation PBI_ResultType = Table
+
+	annotation PBI_NavigationStepName = Navigation
+

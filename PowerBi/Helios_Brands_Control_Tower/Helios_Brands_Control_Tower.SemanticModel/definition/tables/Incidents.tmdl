@@ -1,0 +1,120 @@
+/// A record of each supply chain disruption or event. This is a central table linking to many other facts.
+table Incidents
+	lineageTag: 38f93c9c-caa4-4d6f-a873-21b850a7f611
+
+	/// Calculates the distinct count of 'Incidents'[Incident ID] where 'Incidents'[Incident Severity] is 'CRITICAL' and the incident status is active ('OPEN', 'PROCESSING', 'AWAITING_APPROVAL', 'ESCALATED', or 'APPROVED').
+	measure '# Critical Incidents' = CALCULATE(DISTINCTCOUNT(Incidents[Incident ID]), Incidents[Incident Severity] = "CRITICAL")
+		formatString: #,##0
+		lineageTag: 3c0d02f9-eb02-4696-a798-d5ee74aac528
+
+	/// Calculates the distinct count of 'Incidents'[Incident ID] where the incident status is 'OPEN', 'PROCESSING', 'AWAITING_APPROVAL', 'ESCALATED', or 'APPROVED'.
+	measure '# Active Incidents' = CALCULATE(DISTINCTCOUNT(Incidents[Incident ID]), Incidents[Incident Status] IN {"OPEN", "PROCESSING", "AWAITING_APPROVAL", "ESCALATED"})
+		formatString: #,##0
+		lineageTag: f23a71fb-c0e0-4a74-aa6b-88397f302ca2
+
+	/// A composite score calculated as 100% minus a penalty score. The penalty is a weighted combination of the [Delay Ratio], [# Critical Incidents], and [# Pending Approvals].
+	measure 'Network Health %' = DIVIDE(DISTINCTCOUNT(Shipments[Shipment ID]), DISTINCTCOUNT(Shipments[Shipment Status]))
+		formatString: 0.0%;-0.0%;0.0%
+		lineageTag: d5d13745-d934-42fc-9233-50d2a00658e3
+
+	/// Calculates the distinct count of 'Incidents'[Incident ID] where the 'Incidents'[Incident Status] is 'EXECUTED' or 'CLOSED'.
+	measure '# Executed Incidents' = CALCULATE(DISTINCTCOUNT(Incidents[Incident ID]), Incidents[Incident Status] = "EXECUTED")
+		formatString: #,##0
+		lineageTag: 3d40a7c8-5366-4e80-b9d1-490eafe7d6a3
+
+	/// Calculates the total count of all incidents recorded in the 'Incidents' table.
+	measure '# Events Processed' = COUNT(Incidents[IncidentKey])
+		formatString: #,##0
+		lineageTag: 187f25a3-1a68-4c87-b64f-b501994b299d
+
+	/// Calculates the average risk score for shipments on a given route. The risk score is derived by converting 'Incidents'[Incident Severity] to a number (e.g., CRITICAL=10, HIGH=7) for all incidents affecting shipments on the route.
+	measure 'Average Route Risk Score' = SUM(Incidents[Emergency Logistics Cost])
+		formatString: #,##0
+		lineageTag: 9d6958fb-0fa1-49a2-afb2-5487cd8c58f0
+
+	/// Auto-stub for HTML field 'Affected Shipment Count' missing from semantic_model
+	measure 'Affected Shipment Count' = SUM(Incidents[Emergency Logistics Cost])
+		formatString: #,##0
+		lineageTag: beac261f-4767-4852-8fa1-c5908f2b9249
+
+	/// Auto-stub for HTML field 'Affected Order Count' missing from semantic_model
+	measure 'Affected Order Count' = SUM(Incidents[Emergency Logistics Cost])
+		formatString: #,##0
+		lineageTag: 2a6dd6ad-dfe7-4a79-8e7a-ce0a682eb335
+
+	/// Unique surrogate key for an incident.
+	column IncidentKey
+		dataType: int64
+		isKey
+		lineageTag: 6c9dc9f4-7399-4344-b4a9-9084b445faea
+		summarizeBy: none
+		sourceColumn: IncidentKey
+
+	/// Business identifier for the incident.
+	column 'Incident ID'
+		dataType: string
+		lineageTag: 565e2add-00fd-438a-be43-bc3d6ef53c7a
+		sourceColumn: Incident ID
+
+	/// Foreign key to the Locations table where the incident occurred.
+	column LocationKey
+		dataType: int64
+		lineageTag: 08b2f52d-3153-4742-a43e-cf323a342929
+		sourceColumn: LocationKey
+
+	/// Foreign key to the Calendar table for the incident creation date.
+	column CreatedDateKey
+		dataType: int64
+		lineageTag: 6f8340c0-d03d-4017-9ce6-b480d34cb62f
+		sourceColumn: CreatedDateKey
+
+	/// The type of event that triggered the incident (e.g., 'Port Congestion', 'Customs Delay').
+	column 'Event Type'
+		dataType: string
+		lineageTag: e8890aff-f896-4033-aff0-89cf7333821f
+		sourceColumn: Event Type
+
+	/// Severity level of the incident (e.g., 'CRITICAL', 'HIGH', 'MEDIUM', 'LOW').
+	column 'Incident Severity'
+		dataType: string
+		lineageTag: a0fb6cf5-c658-4b36-b5e2-6eeadcefcc58
+		sourceColumn: Incident Severity
+
+	/// Current status of the incident (e.g., 'OPEN', 'PROCESSING', 'CLOSED', 'ESCALATED').
+	column 'Incident Status'
+		dataType: string
+		lineageTag: 45332dbc-ae99-4425-8484-533eb0becdd9
+		sourceColumn: Incident Status
+
+	/// Estimated or actual extra logistics cost associated with the incident.
+	column 'Emergency Logistics Cost'
+		dataType: double
+		lineageTag: b988db75-8bc5-4f52-ac3d-c59e263f6426
+		summarizeBy: sum
+		sourceColumn: Emergency Logistics Cost
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	/// Auto-stub for HTML field 'Created At' missing from semantic_model
+	column 'Created At'
+		dataType: string
+		lineageTag: 08fdb699-b632-466f-8b3c-56a5f1768e27
+		sourceColumn: Created At
+
+	partition 'Incidents Partition' = m
+		mode: import
+		source =
+				let
+				    Source = Excel.Workbook(File.Contents(DummyDataFolder & "\DummyData.xlsx"), null, true),
+				    Data_Sheet = Source{[Item="Incidents",Kind="Sheet"]}[Data],
+				    #"Promoted Headers" = Table.PromoteHeaders(Data_Sheet, [PromoteAllScalars=true]),
+				    #"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{"IncidentKey", Int64.Type}, {"Incident ID", type text}, {"LocationKey", Int64.Type}, {"CreatedDateKey", Int64.Type}, {"Event Type", type text}, {"Incident Severity", type text}, {"Incident Status", type text}, {"Emergency Logistics Cost", type number}, {"Created At", type text}}, "en-US")
+				in
+				    #"Changed Type"
+
+	annotation PBI_ResultType = Table
+
+	annotation PBI_NavigationStepName = Navigation
+

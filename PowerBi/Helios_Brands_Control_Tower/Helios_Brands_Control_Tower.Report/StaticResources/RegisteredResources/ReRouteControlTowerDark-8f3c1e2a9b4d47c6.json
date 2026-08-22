@@ -1,0 +1,531 @@
+{
+  "name": "ReRoute Control Tower Dark",
+  "dataColors": [
+    "#3F8F86",
+    "#C45C65",
+    "#D08946",
+    "#C9A15B",
+    "#4EA37A",
+    "#5B8DEF",
+    "#C9D4CE",
+    "#8D9BAB"
+  ],
+  "foreground": "#E8EEF3",
+  "foregroundNeutralSecondary": "#8D9BAB",
+  "foregroundNeutralTertiary": "#5C6B78",
+  "foregroundNeutralLight": "#C9D4CE",
+  "background": "#0C1116",
+  "backgroundLight": "#141C24",
+  "backgroundNeutral": "#1A2430",
+  "backgroundDark": "#10171E",
+  "secondaryBackground": "#141C24",
+  "tableAccent": "#3F8F86",
+  "accent": "#3F8F86",
+  "shapeStroke": "#273542",
+  "disabledText": "#5C6B78",
+  "good": "#4EA37A",
+  "neutral": "#C9A15B",
+  "bad": "#C45C65",
+  "maximum": "#3F8F86",
+  "center": "#1A2430",
+  "minimum": "#C45C65",
+  "hyperlink": "#3F8F86",
+  "visitedHyperlink": "#C9D4CE",
+  "textClasses": {
+    "callout": {
+      "fontSize": 22,
+      "fontFace": "Segoe UI Semibold",
+      "color": "#E8EEF3"
+    },
+    "title": {
+      "fontSize": 11,
+      "fontFace": "Segoe UI Semibold",
+      "color": "#C9D4CE"
+    },
+    "header": {
+      "fontSize": 10,
+      "fontFace": "Segoe UI Semibold",
+      "color": "#8D9BAB"
+    },
+    "label": {
+      "fontSize": 10,
+      "fontFace": "Segoe UI",
+      "color": "#E8EEF3"
+    }
+  },
+  "visualStyles": {
+    "*": {
+      "*": {
+        "background": [
+          {
+            "color": {
+              "solid": {
+                "color": "#141C24"
+              }
+            },
+            "transparency": 0
+          }
+        ],
+        "border": [
+          {
+            "show": true,
+            "color": {
+              "solid": {
+                "color": "#273542"
+              }
+            },
+            "radius": 8,
+            "width": 1
+          }
+        ],
+        "visualHeader": [
+          {
+            "foreground": {
+              "solid": {
+                "color": "#8D9BAB"
+              }
+            },
+            "background": {
+              "solid": {
+                "color": "#141C24"
+              }
+            },
+            "border": {
+              "solid": {
+                "color": "#273542"
+              }
+            },
+            "transparency": 0
+          }
+        ],
+        "title": [
+          {
+            "fontColor": {
+              "solid": {
+                "color": "#C9D4CE"
+              }
+            },
+            "fontSize": 11,
+            "fontFamily": "Segoe UI Semibold"
+          }
+        ],
+        "subTitle": [
+          {
+            "fontColor": {
+              "solid": {
+                "color": "#8D9BAB"
+              }
+            },
+            "fontSize": 9
+          }
+        ],
+        "outspacePane": [
+          {
+            "backgroundColor": {
+              "solid": {
+                "color": "#10171E"
+              }
+            },
+            "foreground": {
+              "solid": {
+                "color": "#E8EEF3"
+              }
+            },
+            "transparency": 0
+          }
+        ]
+      }
+    },
+    "cardVisual": {
+      "*": {
+        "value": [
+          {
+            "fontColor": {
+              "solid": {
+                "color": "#E8EEF3"
+              }
+            },
+            "fontFamily": "Segoe UI Semibold",
+            "fontSize": 20
+          }
+        ],
+        "label": [
+          {
+            "fontColor": {
+              "solid": {
+                "color": "#8D9BAB"
+              }
+            },
+            "fontSize": 9
+          }
+        ]
+      }
+    },
+    "slicer": {
+      "*": {
+        "items": [
+          {
+            "fontColor": {
+              "solid": {
+                "color": "#E8EEF3"
+              }
+            },
+            "background": {
+              "solid": {
+                "color": "#0D151C"
+              }
+            },
+            "fontSize": 10
+          }
+        ],
+        "header": [
+          {
+            "fontColor": {
+              "solid": {
+                "color": "#8D9BAB"
+              }
+            },
+            "background": {
+              "solid": {
+                "color": "#141C24"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "tableEx": {
+      "*": {
+        "columnHeaders": [
+          {
+            "fontColor": {
+              "solid": {
+                "color": "#8D9BAB"
+              }
+            },
+            "backColor": {
+              "solid": {
+                "color": "#10171E"
+              }
+            },
+            "fontFamily": "Segoe UI Semibold",
+            "fontSize": 9
+          }
+        ],
+        "values": [
+          {
+            "fontColor": {
+              "solid": {
+                "color": "#E8EEF3"
+              }
+            },
+            "backColor": {
+              "solid": {
+                "color": "#141C24"
+              }
+            },
+            "fontSize": 9
+          }
+        ],
+        "grid": [
+          {
+            "gridHorizontalColor": {
+              "solid": {
+                "color": "#273542"
+              }
+            },
+            "outlineColor": {
+              "solid": {
+                "color": "#273542"
+              }
+            },
+            "rowPadding": 4
+          }
+        ],
+        "total": [
+          {
+            "fontColor": {
+              "solid": {
+                "color": "#C9D4CE"
+              }
+            },
+            "backColor": {
+              "solid": {
+                "color": "#1A2430"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "pivotTable": {
+      "*": {
+        "rowHeaders": [
+          {
+            "fontColor": {
+              "solid": {
+                "color": "#E8EEF3"
+              }
+            },
+            "backColor": {
+              "solid": {
+                "color": "#141C24"
+              }
+            },
+            "fontSize": 9
+          }
+        ],
+        "columnHeaders": [
+          {
+            "fontColor": {
+              "solid": {
+                "color": "#8D9BAB"
+              }
+            },
+            "backColor": {
+              "solid": {
+                "color": "#10171E"
+              }
+            },
+            "fontSize": 9
+          }
+        ],
+        "values": [
+          {
+            "fontColor": {
+              "solid": {
+                "color": "#E8EEF3"
+              }
+            },
+            "backColor": {
+              "solid": {
+                "color": "#141C24"
+              }
+            },
+            "fontSize": 9
+          }
+        ]
+      }
+    },
+    "clusteredBarChart": {
+      "*": {
+        "categoryAxis": [
+          {
+            "labelColor": {
+              "solid": {
+                "color": "#8D9BAB"
+              }
+            }
+          }
+        ],
+        "valueAxis": [
+          {
+            "labelColor": {
+              "solid": {
+                "color": "#8D9BAB"
+              }
+            },
+            "gridlineColor": {
+              "solid": {
+                "color": "#273542"
+              }
+            }
+          }
+        ],
+        "legend": [
+          {
+            "labelColor": {
+              "solid": {
+                "color": "#C9D4CE"
+              }
+            }
+          }
+        ],
+        "labels": [
+          {
+            "color": {
+              "solid": {
+                "color": "#E8EEF3"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "clusteredColumnChart": {
+      "*": {
+        "categoryAxis": [
+          {
+            "labelColor": {
+              "solid": {
+                "color": "#8D9BAB"
+              }
+            }
+          }
+        ],
+        "valueAxis": [
+          {
+            "labelColor": {
+              "solid": {
+                "color": "#8D9BAB"
+              }
+            },
+            "gridlineColor": {
+              "solid": {
+                "color": "#273542"
+              }
+            }
+          }
+        ],
+        "legend": [
+          {
+            "labelColor": {
+              "solid": {
+                "color": "#C9D4CE"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "barChart": {
+      "*": {
+        "categoryAxis": [
+          {
+            "labelColor": {
+              "solid": {
+                "color": "#8D9BAB"
+              }
+            }
+          }
+        ],
+        "valueAxis": [
+          {
+            "labelColor": {
+              "solid": {
+                "color": "#8D9BAB"
+              }
+            },
+            "gridlineColor": {
+              "solid": {
+                "color": "#273542"
+              }
+            }
+          }
+        ],
+        "labels": [
+          {
+            "color": {
+              "solid": {
+                "color": "#E8EEF3"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "lineClusteredColumnComboChart": {
+      "*": {
+        "categoryAxis": [
+          {
+            "labelColor": {
+              "solid": {
+                "color": "#8D9BAB"
+              }
+            }
+          }
+        ],
+        "valueAxis": [
+          {
+            "labelColor": {
+              "solid": {
+                "color": "#8D9BAB"
+              }
+            },
+            "gridlineColor": {
+              "solid": {
+                "color": "#273542"
+              }
+            }
+          }
+        ],
+        "legend": [
+          {
+            "labelColor": {
+              "solid": {
+                "color": "#C9D4CE"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "donutChart": {
+      "*": {
+        "legend": [
+          {
+            "labelColor": {
+              "solid": {
+                "color": "#C9D4CE"
+              }
+            }
+          }
+        ],
+        "labels": [
+          {
+            "color": {
+              "solid": {
+                "color": "#E8EEF3"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "map": {
+      "*": {
+        "legend": [
+          {
+            "labelColor": {
+              "solid": {
+                "color": "#C9D4CE"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "textbox": {
+      "*": {
+        "border": [
+          {
+            "show": false
+          }
+        ]
+      }
+    },
+    "actionButton": {
+      "*": {
+        "text": [
+          {
+            "fontColor": {
+              "solid": {
+                "color": "#E8EEF3"
+              }
+            },
+            "fontSize": 10
+          }
+        ],
+        "fill": [
+          {
+            "fillColor": {
+              "solid": {
+                "color": "#1A2430"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

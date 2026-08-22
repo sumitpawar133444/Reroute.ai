@@ -32,6 +32,7 @@ export const COMMAND_EXAMPLES = [
   "Which shipments should we reroute?",
   "How much revenue is currently at risk?",
   "Which decisions require approval?",
+  "Open the Helios analytics report",
 ];
 
 function match(query: string, ...needles: string[]) {
@@ -122,6 +123,22 @@ export async function askControlTower(query: string): Promise<CommandAnswer> {
             { label: "SLA penalty exposure", value: money(dashboard.sla_penalty_exposure) },
           ],
           href: "shipments",
+        },
+      ],
+    };
+  }
+
+  if (match(query, "analytics", "power bi", "powerbi", "helios report", "control tower report")) {
+    return {
+      query,
+      summary: "The Helios Brands Control Tower report is published in Power BI and embedded on the Analytics page.",
+      cards: [
+        {
+          kind: "NAV",
+          title: "Helios analytics",
+          body: "Executive, incident, network, shipment, inventory, and audit pages. Numbers in the report come from the published semantic model.",
+          facts: [{ label: "Workspace", value: "Helios Brands Control Tower" }],
+          href: "analytics",
         },
       ],
     };

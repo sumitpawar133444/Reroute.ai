@@ -1,0 +1,95 @@
+/// A log of all decisions recommended by the AI system to mitigate incidents.
+table AIDecisions
+	lineageTag: 12c558a2-1c7a-425c-b310-3311bfaca4b4
+
+	/// Calculates the distinct count of 'AIDecisions'[Decision ID] where 'AIDecisions'[Execution Status] is 'EXECUTED'.
+	measure '# Decisions Executed' = CALCULATE(DISTINCTCOUNT(AIDecisions[Decision ID]), AIDecisions[Execution Status] = "EXECUTED")
+		formatString: #,##0
+		lineageTag: 55dd7ca7-49e6-4ce9-8ca2-2f6e3ea546c9
+
+	/// Calculates the sum of 'AIDecisions'[Additional Cost] for all AI decisions.
+	measure 'AI Decision Cost' = SUM(AIDecisions[Additional Cost])
+		formatString: $#,##0;($#,##0);$0
+		lineageTag: 47e3efb7-5320-4f02-9d2d-ef896370c4f7
+
+	/// Calculates the distinct count of 'AIDecisions'[Decision ID].
+	measure '# Decisions' = DISTINCTCOUNT(AIDecisions[Decision ID])
+		formatString: #,##0
+		lineageTag: e53c176b-79ff-46bc-80a7-46a966068294
+
+	/// Unique surrogate key for a decision.
+	column DecisionKey
+		dataType: int64
+		isKey
+		lineageTag: 01503344-ae2a-4aad-820b-9c07fa9b332f
+		summarizeBy: none
+		sourceColumn: DecisionKey
+
+	/// Business identifier for the AI decision.
+	column 'Decision ID'
+		dataType: string
+		lineageTag: d4a24aad-68b7-477e-8793-e8d24bd3dc0d
+		sourceColumn: Decision ID
+
+	/// Foreign key to the incident this decision addresses.
+	column IncidentKey
+		dataType: int64
+		lineageTag: bb19a2d7-2325-46f2-b361-66b2b555b07d
+		sourceColumn: IncidentKey
+
+	/// Foreign key to the Calendar table for the decision date.
+	column DecisionDateKey
+		dataType: int64
+		lineageTag: f10c2110-25b3-4656-8082-22e6a1dee76b
+		sourceColumn: DecisionDateKey
+
+	/// The transport mode or action selected by the AI (e.g., 'Air Freight', 'Reroute', 'Hold').
+	column 'Selected Mode'
+		dataType: string
+		lineageTag: 810fab90-8041-494d-aee2-462213a900e5
+		sourceColumn: Selected Mode
+
+	/// The estimated additional cost of implementing this decision.
+	column 'Additional Cost'
+		dataType: double
+		lineageTag: 9e406910-43e3-40cf-a8fd-e39175319713
+		summarizeBy: sum
+		sourceColumn: Additional Cost
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	/// Indicates if the decision is expected to maintain SLA compliance.
+	column 'SLA Compliant'
+		dataType: boolean
+		lineageTag: b5c089a8-894b-48a6-958b-bba3d39204a9
+		sourceColumn: SLA Compliant
+
+	/// Status of the decision's implementation (e.g., 'PENDING', 'EXECUTED', 'REJECTED').
+	column 'Execution Status'
+		dataType: string
+		lineageTag: b4114bd3-d2e5-4784-91c9-c6aac9284729
+		sourceColumn: Execution Status
+
+	/// The rationale provided by the AI for its recommendation.
+	column Reason
+		dataType: string
+		lineageTag: 05d7a863-b7ff-42e2-a3df-a3ba1921ead6
+		sourceColumn: Reason
+
+	partition 'AIDecisions Partition' = m
+		mode: import
+		source =
+				let
+				    Source = Excel.Workbook(File.Contents(DummyDataFolder & "\DummyData.xlsx"), null, true),
+				    Data_Sheet = Source{[Item="AIDecisions",Kind="Sheet"]}[Data],
+				    #"Promoted Headers" = Table.PromoteHeaders(Data_Sheet, [PromoteAllScalars=true]),
+				    #"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{"DecisionKey", Int64.Type}, {"Decision ID", type text}, {"IncidentKey", Int64.Type}, {"DecisionDateKey", Int64.Type}, {"Selected Mode", type text}, {"Additional Cost", type number}, {"SLA Compliant", type logical}, {"Execution Status", type text}, {"Reason", type text}}, "en-US")
+				in
+				    #"Changed Type"
+
+	annotation PBI_ResultType = Table
+
+	annotation PBI_NavigationStepName = Navigation
+
