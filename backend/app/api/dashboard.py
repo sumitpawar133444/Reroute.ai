@@ -1,0 +1,42 @@
+from fastapi import APIRouter, Depends
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_db
+from app.models import Approval, Incident, Order, Shipment
+from app.models.enums import ApprovalStatus, IncidentStatus, OrderStatus, Severity, ShipmentStatus
+from app.schemas.ops import DashboardResponse
+
+router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
+
+ACTIVE_STATUSES = {
+    IncidentStatus.OPEN.value,
+    IncidentStatus.PROCESSING.value,
+    IncidentStatus.AWAITING_APPROVAL.value,
+    IncidentStatus.ESCALATED.value,
+    IncidentStatus.APPROVED.value,
+}
+
+
+@router.get("", response_model=DashboardResponse)
+def get_dashboard(db: Session = Depends(get_db)) -> DashboardResponse:
+    incidents = list(db.scalars(select(Incident)))
+    active = [row for row in incidents if row.status in ACTIVE_STATUSES]
+    delayed = db.scalar(
+        select(func.count()).select_from(Shipment).where(Shipment.status.in_([ShipmentStatus.DELAYED.value, ShipmentStatus.BLOCKED.value]))
+    ) or 0
+    at_risk_orders = db.scalar(
+        select(func.count()).select_from(Order).where(Order.status == OrderStatus.AT_RISK.value)
+    ) or 0
+    pending = db.scalar(
+        select(func.count()).select_from(Approval).where(Approval.status == ApprovalStatus.PENDING.value)
+    ) or 0
+    return DashboardResponse(
+        active_incidents=len(active),
+        critical_incidents=sum(1 for row in active if row.severity == Severity.CRITICAL.value),
+        shipments_at_risk=int(delayed),
+        orders_at_risk=int(at_risk_orders),
+        revenue_exposure=round(sum(row.revenue_exposure for row in active), 2),
+        additional_logistics_cost=round(sum(row.estimated_logistics_cost_impact for row in active), 2),
+        pending_approvals=int(pending),
+    )
