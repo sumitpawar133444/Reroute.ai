@@ -6,6 +6,7 @@ import {
   getDashboard,
   getMe,
   getNotifications,
+  getToken,
   login,
   reject,
   setToken,
@@ -13,6 +14,7 @@ import {
   type Connector,
   type Dashboard,
 } from "./api";
+
 import { LandingPage } from "./LandingPage";
 import { ChatAssistant } from "./ChatAssistant";
 import { relative } from "./lib/format";
@@ -77,16 +79,29 @@ const NAV: { group: string; items: { id: View; label: string }[] }[] = [
   },
 ];
 
-function viewFromSearch(search: string): View {
-  const requested = new URLSearchParams(search).get("view");
-  const allowed: View[] = NAV.flatMap((group) => group.items.map((item) => item.id));
-  if (requested && allowed.includes(requested as View)) return requested as View;
-  return "overview";
+const VIEWS: View[] = NAV.flatMap((group) => group.items.map((item) => item.id));
+
+/** Parse a pathname like /controltower/incidents or /controltower/incidents/INC-123 */
+function parseAppPath(pathname: string): { view: View; incidentId: string | null } {
+  // strip leading /controltower
+  const rest = pathname.replace(/^\/controltower\/?/, "");
+  const parts = rest.split("/").filter(Boolean);
+  const seg = (parts[0] ?? "overview") as View;
+  const view: View = VIEWS.includes(seg) ? seg : "overview";
+  // /controltower/incidents/:id
+  const incidentId = view === "incidents" && parts[1] ? parts[1] : null;
+  return { view, incidentId };
 }
 
 export function App() {
   const [path, setPath] = useState(() => window.location.pathname);
   const [theme, setTheme] = useState<Theme>(getStoredTheme);
+
+  // True while we're validating an existing token on a public page.
+  // Only run this check when the user lands on / or /login AND a token is stored —
+  // i.e. they were previously logged in. /controltower/* routes handle their own auth.
+  const isPublicPage = path === "/" || path === "" || path === "/login";
+  const [checking, setChecking] = useState(() => isPublicPage && !!getToken());
 
   useEffect(() => {
     applyTheme(theme);
@@ -98,44 +113,101 @@ export function App() {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
+  // Session restore: runs once on mount if we have a stored token on a public page.
+  useEffect(() => {
+    if (!checking) return;
+    getMe()
+      .then(() => {
+        // Token is still valid — skip login and land on dashboard.
+        window.history.replaceState({}, "", "/controltower/overview");
+        setPath("/controltower/overview");
+      })
+      .catch(() => {
+        // Token expired or invalid — wipe it and show the normal public page.
+        setToken(null);
+      })
+      .finally(() => setChecking(false));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const toggleTheme = () => setTheme((current) => nextTheme(current));
 
   const navigate = (nextPath: string) => {
     window.history.pushState({}, "", nextPath);
-    setPath(window.location.pathname);
+    setPath(nextPath);
   };
 
+  // While validating existing session, render nothing (< 100ms on local API).
+  if (checking) return null;
+
+  // Landing page
   if (path === "/" || path === "") {
     return (
       <LandingPage
         theme={theme}
         onToggleTheme={toggleTheme}
-        onOpenApp={() => navigate("/app?auth=login")}
-        onOpenSimulation={() => navigate("/app?view=simulate&auth=login")}
-        onOpenAnalytics={() => navigate("/app?view=analytics&auth=login")}
+        onOpenApp={() => navigate("/login")}
+        onOpenSimulation={() => navigate("/controltower/simulate")}
+        onOpenAnalytics={() => navigate("/controltower/analytics")}
       />
     );
   }
 
-  return <ControlTowerApp theme={theme} onToggleTheme={toggleTheme} onLeave={() => navigate("/")} />;
+  // Login page — direct URL /login
+  if (path === "/login") {
+    return (
+      <LoginPage
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        hint=""
+        onAuthed={() => navigate("/controltower/overview")}
+      />
+    );
+  }
+
+  // Redirect bare /controltower → /controltower/overview
+  if (path === "/controltower" || path === "/controltower/") {
+    window.history.replaceState({}, "", "/controltower/overview");
+    return <ControlTowerApp theme={theme} onToggleTheme={toggleTheme} onLeave={() => navigate("/")} navigate={navigate} />;
+  }
+
+  // All /controltower/* routes
+  if (path.startsWith("/controltower")) {
+    return <ControlTowerApp theme={theme} onToggleTheme={toggleTheme} onLeave={() => navigate("/")} navigate={navigate} />;
+  }
+
+  // Unknown path → redirect to landing
+  window.history.replaceState({}, "", "/");
+  return (
+    <LandingPage
+      theme={theme}
+      onToggleTheme={toggleTheme}
+      onOpenApp={() => navigate("/login")}
+      onOpenSimulation={() => navigate("/controltower/simulate")}
+      onOpenAnalytics={() => navigate("/controltower/analytics")}
+    />
+  );
 }
+
+
 
 function ControlTowerApp({
   theme,
   onToggleTheme,
   onLeave,
+  navigate,
 }: {
   theme: Theme;
   onToggleTheme: () => void;
   onLeave: () => void;
+  navigate: (path: string) => void;
 }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [ready, setReady] = useState(false);
-  const [bootError, setBootError] = useState("");
-  const searchParams = new URLSearchParams(window.location.search);
-  const forceLogin = searchParams.get("auth") === "login";
-  const [view, setView] = useState<View>(() => viewFromSearch(window.location.search));
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const { view: initialView, incidentId: initialIncidentId } = parseAppPath(window.location.pathname);
+  const [view, setView] = useState<View>(initialView);
+  const [selectedId, setSelectedId] = useState<string | null>(initialIncidentId);
   const [toast, setToast] = useState("");
   const [toastOk, setToastOk] = useState(false);
   const [executive, setExecutive] = useState(false);
@@ -145,20 +217,15 @@ function ControlTowerApp({
   const [unread, setUnread] = useState(0);
 
   useEffect(() => {
-    if (forceLogin) {
-      setToken(null);
-      setReady(true);
-      return;
-    }
-
     getMe()
       .then(setUser)
       .catch(() => {
         setToken(null);
-        setBootError("");
       })
       .finally(() => setReady(true));
-  }, [forceLogin]);
+  }, []);
+
+
 
   const refreshStatus = () => {
     getDashboard().then(setDashboard).catch(() => undefined);
@@ -198,15 +265,16 @@ function ControlTowerApp({
     setView(next);
     setPalette(false);
     if (next !== "overview") setExecutive(false);
-    const url = new URL(window.location.href);
-    url.searchParams.set("view", next);
-    window.history.replaceState({}, "", `${url.pathname}?${url.searchParams.toString()}`);
+    navigate(`/controltower/${next}`);
+
   };
 
   const openIncident = (id: string) => {
     setView("incidents");
     setSelectedId(id);
     setPalette(false);
+    navigate(`/controltower/incidents/${id}`);
+
   };
 
   const handleApprove = async (id: string) => {
@@ -224,17 +292,9 @@ function ControlTowerApp({
   if (!ready) return <p className="login-shell">Loading control tower…</p>;
 
   if (!user) {
-    return (
-      <LoginPage
-        theme={theme}
-        onToggleTheme={onToggleTheme}
-        hint={bootError}
-        onAuthed={(next) => {
-          setUser(next);
-          setBootError("");
-        }}
-      />
-    );
+    // Not authenticated — send to /login, preserving intended destination
+    navigate("/login");
+    return null;
   }
 
   const lastSync = connectors.find((row) => row.last_heartbeat)?.last_heartbeat;
@@ -299,6 +359,7 @@ function ControlTowerApp({
               setToken(null);
               setUser(null);
               setSelectedId(null);
+              navigate("/login");
             }}
           >
             Switch user
@@ -329,7 +390,12 @@ function ControlTowerApp({
             id={selectedId}
             role={user.role}
             canDecide={canApprove(user.role)}
-            onBack={() => setSelectedId(null)}
+            onBack={() => {
+              setSelectedId(null);
+              navigate("/controltower/incidents");
+
+            }}
+
             onApprove={handleApprove}
             onReject={handleReject}
             onError={showToast}
