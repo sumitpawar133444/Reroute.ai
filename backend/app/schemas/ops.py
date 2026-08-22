@@ -122,6 +122,9 @@ class DashboardResponse(BaseModel):
     in_transit: int = 0
     delivered_last_90d: int = 0
     corridor: str = "Asia → Singapore → Middle East / Europe"
+    network_health_pct: int = 100
+    events_processed: int = 0
+    executed_incidents: int = 0
 
 
 class ErrorBody(BaseModel):

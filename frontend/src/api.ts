@@ -32,6 +32,8 @@ export const login = (email: string, password: string) =>
   api<LoginResponse>("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
 export const getMe = () => api<AuthUser>("/api/auth/me");
 export const getHealth = () => api<Health>("/health");
+export const getReady = () => api<{ status: string }>("/ready");
+export const getLlmStatus = () => api<LlmStatus>("/api/llm/status");
 export const getDashboard = () => api<Dashboard>("/api/dashboard");
 export const getIncidents = () => api<Incident[]>("/api/incidents");
 export const getIncident = (id: string) => api<IncidentDetail>(`/api/incidents/${id}`);
@@ -46,9 +48,30 @@ export const reject = (id: string) =>
 export const getNetwork = () => api<NetworkSnapshot>("/api/network");
 export const getConnectors = () => api<Connector[]>("/api/connectors");
 export const getNotifications = () => api<AppNotification[]>("/api/notifications");
+export const markNotificationRead = (id: string) =>
+  api<AppNotification>(`/api/notifications/${id}/read`, { method: "POST" });
 export const getOrgPolicy = () => api<OrgPolicy>("/api/org/policy");
 export const patchOrgPolicy = (payload: Partial<OrgPolicy>) =>
   api<OrgPolicy>("/api/org/policy", { method: "PATCH", body: JSON.stringify(payload) });
+export const getShipments = () => api<ShipmentRecord[]>("/api/shipments");
+export const getShipment = (id: string) => api<ShipmentRecord>(`/api/shipments/${id}`);
+export const getOrders = () => api<OrderRecord[]>("/api/orders");
+export const getInventory = () => api<InventoryRecord[]>("/api/inventory");
+export const getRoutes = () => api<RouteRecord[]>("/api/routes");
+export const getDecisions = () => api<DecisionRecord[]>("/api/decisions");
+export const getWarehouses = () => api<WarehouseRecord[]>("/api/warehouses");
+export const getCustomers = () => api<CustomerRecord[]>("/api/customers");
+export const getProducts = () => api<ProductRecord[]>("/api/products");
+export const getAudit = (params?: { incident_id?: string; actor?: string; action?: string; tool?: string }) => {
+  const query = new URLSearchParams();
+  if (params?.incident_id) query.set("incident_id", params.incident_id);
+  if (params?.actor) query.set("actor", params.actor);
+  if (params?.action) query.set("action", params.action);
+  if (params?.tool) query.set("tool", params.tool);
+  const suffix = query.toString() ? `?${query.toString()}` : "";
+  return api<AuditEvent[]>(`/api/audit${suffix}`);
+};
+export const getIncidentAudit = (incidentId: string) => api<AuditEvent[]>(`/api/audit/${incidentId}`);
 
 export type AuthUser = {
   user_id: string;
@@ -69,7 +92,18 @@ export type LoginResponse = {
 export type Health = {
   status: string;
   env: string;
+  database: string;
+  llm_provider: string;
+  llm_configured: boolean;
+  llm_model: string | null;
+  seeded: boolean;
   auth_required: boolean;
+};
+
+export type LlmStatus = {
+  provider: string;
+  configured: boolean;
+  model: string | null;
 };
 
 export type Dashboard = {
@@ -84,6 +118,9 @@ export type Dashboard = {
   in_transit: number;
   delivered_last_90d: number;
   corridor: string;
+  network_health_pct: number;
+  events_processed: number;
+  executed_incidents: number;
 };
 
 export type Incident = {
@@ -93,24 +130,107 @@ export type Incident = {
   status: string;
   affected_shipment_count: number;
   affected_order_count: number;
+  affected_customer_count: number;
   revenue_exposure: number;
   estimated_logistics_cost_impact: number;
   sla_at_risk: number;
   explanation: string | null;
   created_at: string;
+  location?: string | null;
+  event_type?: string | null;
 };
 
 export type RouteOption = {
   shipment_id: string;
   mode: string;
+  route_id?: string | null;
+  carrier_id?: string | null;
+  carrier_name?: string | null;
+  origin?: string;
+  destination?: string;
   cost: number;
   additional_cost: number;
   duration_hours: number;
-  sla_compliant: boolean;
+  capacity?: number;
+  available_capacity?: number;
   risk_score: number;
+  sla_compliant: boolean;
+  hazmat_compliant?: boolean;
+  budget_compliant?: boolean;
+  capacity_available?: boolean;
+  overall_feasible?: boolean;
   status: string;
   selected: boolean;
   rejection_reasons: { code: string; message: string }[];
+};
+
+export type AffectedShipment = {
+  shipment_id: string;
+  order_id: string;
+  customer_id: string;
+  customer_name: string;
+  customer_priority: string;
+  product_id: string;
+  origin: string;
+  destination: string;
+  current_node: string;
+  transport_mode: string;
+  carrier_id: string;
+  route_id: string;
+  quantity: number;
+  status: string;
+  order_value: number;
+  sla_hours: number;
+  sla_at_risk: boolean;
+  required_delivery_date: string;
+  expected_arrival_time: string;
+  estimated_extra_cost: number;
+};
+
+export type InventoryTransfer = {
+  product_id: string;
+  from_warehouse_id: string;
+  from_warehouse_name: string;
+  to_warehouse_id: string;
+  to_warehouse_name: string;
+  quantity: number;
+  transfer_cost: number;
+  duration_hours: number;
+  allocatable: number;
+  safety_stock: number;
+};
+
+export type InventoryPlan = {
+  disrupted_warehouse_ids: string[];
+  products: {
+    product_id: string;
+    product_name: string;
+    required: number;
+    allocated: number;
+    unmet: number;
+    transfers: InventoryTransfer[];
+  }[];
+  total_required: number;
+  total_allocated: number;
+  partial: boolean;
+};
+
+export type AuditEvent = {
+  audit_id: string;
+  incident_id: string | null;
+  timestamp: string;
+  actor: string;
+  action: string;
+  tool_name: string | null;
+  input_summary: string | null;
+  output_summary: string | null;
+  decision: string | null;
+  reason: string | null;
+  status: string;
+  trace_id: string | null;
+  agent_node: string | null;
+  execution_time_ms: number | null;
+  error: string | null;
 };
 
 export type IncidentDetail = {
@@ -127,21 +247,29 @@ export type IncidentDetail = {
     affected_shipments: number;
     affected_orders: number;
     affected_customers: number;
+    affected_inventory: number;
+    affected_routes: number;
+    affected_warehouses: number;
     revenue_exposure: number;
     estimated_logistics_cost_impact: number;
     sla_at_risk: number;
     severity: string;
     severity_reasons: string[];
   };
-  shipments: Record<string, unknown>[];
+  shipments: AffectedShipment[];
+  order_ids: string[];
+  customer_ids: string[];
+  inventory_ids: string[];
+  warehouse_ids: string[];
   route_options: RouteOption[];
-  selected_actions: Record<string, unknown>[];
-  inventory_plan: Record<string, unknown> | null;
+  selected_actions: RouteOption[];
+  inventory_plan: InventoryPlan | null;
   approval: { required: boolean; reasons: string[]; sla_recovery_pct: number } | null;
   additional_cost: number;
   risk_level: string | null;
-  audit: { timestamp: string; action: string; reason: string | null; output_summary: string | null; actor: string }[];
+  audit: AuditEvent[];
   explanation: string | null;
+  duplicate?: boolean;
 };
 
 export type Approval = {
@@ -153,6 +281,8 @@ export type Approval = {
   sla_recovery_pct: number;
   reason: string;
   status: string;
+  actor?: string | null;
+  created_at?: string;
 };
 
 export type Scenario = {
@@ -210,6 +340,102 @@ export type OrgPolicy = {
   approval_cost_threshold: number;
   max_budget_overhead: number;
   allow_safety_stock_breach: boolean;
+};
+
+export type ShipmentRecord = {
+  shipment_id: string;
+  order_id: string;
+  origin: string;
+  destination: string;
+  current_node: string;
+  transport_mode: string;
+  carrier_id: string;
+  route_id: string;
+  quantity: number;
+  departure_time: string;
+  expected_arrival_time: string;
+  status: string;
+};
+
+export type OrderRecord = {
+  order_id: string;
+  customer_id: string;
+  product_id: string;
+  quantity: number;
+  order_value: number;
+  priority: string;
+  order_date: string;
+  required_delivery_date: string;
+  sla_hours: number;
+  status: string;
+  origin: string;
+  destination: string;
+};
+
+export type InventoryRecord = {
+  inventory_id: string;
+  warehouse_id: string;
+  product_id: string;
+  available_quantity: number;
+  reserved_quantity: number;
+  safety_stock: number;
+};
+
+export type RouteRecord = {
+  route_id: string;
+  origin: string;
+  destination: string;
+  intermediate_nodes: string[];
+  transport_mode: string;
+  distance_km: number;
+  duration_hours: number;
+  base_cost: number;
+  capacity: number;
+  available_capacity: number;
+  risk_score: number;
+  hazmat_allowed: boolean;
+};
+
+export type DecisionRecord = {
+  decision_id: string;
+  incident_id: string;
+  shipment_id: string | null;
+  recommended_action: string;
+  selected_mode: string | null;
+  selected_route: string | null;
+  additional_cost: number;
+  expected_delay_hours: number;
+  sla_compliant: boolean;
+  risk_score: number;
+  approval_required: boolean;
+  approval_status: string;
+  execution_status: string;
+  reason: string;
+  created_at: string;
+};
+
+export type WarehouseRecord = {
+  warehouse_id: string;
+  name: string;
+  location: string;
+  country: string;
+  capacity: number;
+};
+
+export type CustomerRecord = {
+  customer_id: string;
+  name: string;
+  priority: string;
+  region: string;
+  sla_tier: string;
+};
+
+export type ProductRecord = {
+  product_id: string;
+  name: string;
+  category: string;
+  unit_value: number;
+  hazmat: boolean;
 };
 
 export function canOperate(role: string) {

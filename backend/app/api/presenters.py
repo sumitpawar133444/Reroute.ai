@@ -6,6 +6,14 @@ from app.schemas import AuditEventSchema, DisruptionEventSchema, IncidentSchema
 from app.schemas.ops import AffectedShipmentOut, ImpactSummary, IncidentDetailResponse
 
 
+def incident_schema(incident: Incident) -> IncidentSchema:
+    payload = IncidentSchema.model_validate(incident)
+    event = incident.event
+    if event is None:
+        return payload
+    return payload.model_copy(update={"location": event.location, "event_type": event.event_type})
+
+
 def incident_detail(incident: Incident, *, duplicate: bool = False) -> IncidentDetailResponse:
     snapshot = incident.impact_snapshot or {}
     shipments = [AffectedShipmentOut.model_validate(row) for row in snapshot.get("shipments", [])]
@@ -26,7 +34,7 @@ def incident_detail(incident: Incident, *, duplicate: bool = False) -> IncidentD
     )
     audit = sorted(incident.audit_events, key=lambda row: row.timestamp)
     return IncidentDetailResponse(
-        incident=IncidentSchema.model_validate(incident),
+        incident=incident_schema(incident),
         event=DisruptionEventSchema.model_validate(incident.event),
         impact=impact,
         shipments=shipments,
