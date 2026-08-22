@@ -9,6 +9,8 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.config import settings
+from app.data_sources import load_network_catalog
 from app.db import SessionLocal, init_db
 from app.models import (
     Carrier,
@@ -23,7 +25,7 @@ from app.models import (
     User,
     Warehouse,
 )
-from app.data_sources import load_network_catalog
+from app.models.entities import DEFAULT_ORG_ID
 from app.models.enums import OrderStatus, ShipmentStatus
 from app.seed_history import HISTORY_DAYS, build_history
 
@@ -49,6 +51,7 @@ def _inventory_rows(stock_matrix: dict) -> list[Inventory]:
             rows.append(
                 Inventory(
                     inventory_id=f"INV-{index:03d}",
+                    org_id=DEFAULT_ORG_ID,
                     warehouse_id=warehouse_id,
                     product_id=product_id,
                     available_quantity=available,
@@ -76,10 +79,13 @@ def _order(
     transit_hours: int | None = None,
 ) -> Order:
     product = product_by_id[product_id]
-    order_date = now - timedelta(days=8 if status == OrderStatus.IN_TRANSIT.value else 2)
+    order_date = now - timedelta(
+        days=8 if status == OrderStatus.IN_TRANSIT.value else 2
+    )
     required = now + timedelta(hours=sla_hours)
     return Order(
         order_id=order_id,
+        org_id=DEFAULT_ORG_ID,
         customer_id=customer_id,
         product_id=product_id,
         quantity=quantity,
@@ -121,13 +127,24 @@ def seed_database(session: Session, *, force: bool = False) -> dict[str, int]:
             Base.metadata.drop_all(bind=bind)
         Base.metadata.create_all(bind=bind)
 
+        # Re-stamp alembic version table since DROP SCHEMA CASCADE / drop_all removes it
+        from alembic import command
+        from alembic.config import Config
+
+        cfg = Config("alembic.ini")
+        command.ensure_version(cfg)
+        command.stamp(cfg, "head")
+
     now = _now()
+    ensure_identity(session)
     catalog = load_network_catalog()
-    session.add_all(Customer(**row) for row in catalog.CUSTOMERS)
-    session.add_all(Product(**row) for row in catalog.PRODUCTS)
-    session.add_all(Warehouse(**row) for row in catalog.WAREHOUSES)
-    session.add_all(Carrier(**row) for row in catalog.CARRIERS)
-    session.add_all(Route(**row) for row in catalog.ROUTES)
+    session.add_all(Customer(org_id=DEFAULT_ORG_ID, **row) for row in catalog.CUSTOMERS)
+    session.add_all(Product(org_id=DEFAULT_ORG_ID, **row) for row in catalog.PRODUCTS)
+    session.add_all(
+        Warehouse(org_id=DEFAULT_ORG_ID, **row) for row in catalog.WAREHOUSES
+    )
+    session.add_all(Carrier(org_id=DEFAULT_ORG_ID, **row) for row in catalog.CARRIERS)
+    session.add_all(Route(org_id=DEFAULT_ORG_ID, **row) for row in catalog.ROUTES)
     session.flush()
     session.add_all(_inventory_rows(catalog.STOCK_MATRIX))
 
@@ -154,6 +171,7 @@ def seed_database(session: Session, *, force: bool = False) -> dict[str, int]:
         )
         shipments.append(
             Shipment(
+                org_id=DEFAULT_ORG_ID,
                 shipment_id=spec["shipment_id"],
                 order_id=spec["order_id"],
                 origin=spec["origin"],
@@ -205,6 +223,7 @@ def seed_database(session: Session, *, force: bool = False) -> dict[str, int]:
         )
         shipments.append(
             Shipment(
+                org_id=DEFAULT_ORG_ID,
                 shipment_id=shipment_id,
                 order_id=order_id,
                 origin=origin,
@@ -249,6 +268,8 @@ def seed_database(session: Session, *, force: bool = False) -> dict[str, int]:
         )
 
     history_orders, history_shipments = build_history(now=now)
+    for row in (*history_orders, *history_shipments):
+        row.org_id = DEFAULT_ORG_ID
     orders.extend(history_orders)
     session.add_all(orders)
     session.flush()
@@ -257,7 +278,10 @@ def seed_database(session: Session, *, force: bool = False) -> dict[str, int]:
     ensure_identity(session)
     session.commit()
     counts = seed_counts(session)
-    logger.info("seed complete", extra={"status": "ok", **{f"count_{k}": v for k, v in counts.items()}})
+    logger.info(
+        "seed complete",
+        extra={"status": "ok", **{f"count_{k}": v for k, v in counts.items()}},
+    )
     return counts
 
 
@@ -283,10 +307,15 @@ def seed_counts(session: Session) -> dict[str, int]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Seed the Reroute.ai demo database")
-    parser.add_argument("--reset", action="store_true", help="Drop and recreate all tables before seeding")
+    parser.add_argument(
+        "--reset",
+        action="store_true",
+        help="Drop and recreate all tables before seeding",
+    )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
-    init_db()
+    if settings.resolved_database_url.startswith("sqlite"):
+        init_db()
     with SessionLocal() as session:
         counts = seed_database(session, force=args.reset)
     print("Seeded:", counts)

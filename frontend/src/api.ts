@@ -458,3 +458,17 @@ export function canApprove(role: string) {
 export function canAdmin(role: string) {
   return role === "ADMIN";
 }
+
+export const chat = (message: string) =>
+  api<ChatResponse>("/api/chat", { method: "POST", body: JSON.stringify({ message }) });
+
+export type ChatRequest = {
+  message: string;
+};
+
+export type ChatResponse = {
+  answer: string;
+  intent: string;
+  record_ids: string[];
+  read_only: boolean;
+};

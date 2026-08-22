@@ -15,7 +15,7 @@ from app.engines.inventory import allocate_inventory
 from app.engines.optimizer import ScoredCandidate, score_candidates, select_best_per_shipment
 from app.engines.routing import generate_route_options
 from app.errors import AppError
-from app.identity import DEMO_ORG_ID, load_org_policy
+from app.identity import load_org_policy
 from app.ids import next_id as make_id
 from app.integrations import get_carrier_executor, get_warehouse_executor
 from app.models import (
@@ -117,7 +117,7 @@ def run_optimization(
     exclude_route_ids: set[str] | None = None,
 ) -> dict:
     shipments = _shipments_for_ids(session, shipment_ids)
-    policy = load_org_policy(session)
+    policy = load_org_policy(session, incident.org_id)
     raw = generate_route_options(
         session,
         shipments,
@@ -220,6 +220,7 @@ def persist_decisions(session: Session, incident: Incident, optimization: dict) 
     for item in optimization["selected"]:
         decision = Decision(
             decision_id=make_id(session, Decision, "decision_id", "DEC"),
+            org_id=incident.org_id,
             incident_id=incident.incident_id,
             shipment_id=item.get("shipment_id"),
             recommended_action=f"Reroute to {item.get('mode')} via {item.get('route_id')}",
@@ -259,6 +260,7 @@ def persist_approval(session: Session, incident: Incident, optimization: dict) -
     ) or "No feasible automatic reroute"
     approval = Approval(
         approval_id=make_id(session, Approval, "approval_id", "APR"),
+        org_id=incident.org_id,
         incident_id=incident.incident_id,
         additional_cost=optimization["additional_cost"],
         risk_level=optimization["risk_level"],
@@ -272,7 +274,7 @@ def persist_approval(session: Session, incident: Incident, optimization: dict) -
     session.add(
         Notification(
             notification_id=make_id(session, Notification, "notification_id", "NTF"),
-            org_id=DEMO_ORG_ID,
+            org_id=incident.org_id,
             user_id=None,
             kind="APPROVAL_REQUIRED",
             title="Human approval required",
@@ -343,6 +345,7 @@ def complete_incident_processing(session: Session, event: DisruptionEvent, incid
                 session.add(
                     InventoryTransfer(
                         transfer_id=make_id(session, InventoryTransfer, "transfer_id", "TRN"),
+                        org_id=incident.org_id,
                         incident_id=incident.incident_id,
                         product_id=product["product_id"],
                         from_warehouse_id=transfer["from_warehouse_id"],

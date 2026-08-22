@@ -19,4 +19,8 @@ Thumbs.db
 .idea/
 .vscode/
 *.log
+.tmp
+.remember
+.codegraph
+*.lock
 .vercel/

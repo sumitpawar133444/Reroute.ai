@@ -13,6 +13,7 @@ from app.auditlog import write_audit
 from app.engines.impact import analyze_impact, mark_at_risk, resolve_affected_modes
 from app.errors import AppError
 from app.ids import next_id
+from app.identity import DEMO_ORG_ID
 from app.models import DisruptionEvent, Incident
 from app.models.enums import DisruptionStatus, EventType, IncidentStatus
 from app.scenarios import SCENARIOS, get_scenario
@@ -67,6 +68,7 @@ def ingest_disruption(
     expected_duration_hours: float,
     affected_modes: list[str] | None = None,
     source: str = "simulator",
+    org_id: str = DEMO_ORG_ID,
 ) -> tuple[DisruptionEvent, bool]:
     try:
         EventType(event_type)
@@ -75,12 +77,18 @@ def ingest_disruption(
 
     modes = resolve_affected_modes(event_type, affected_modes)
     fingerprint = event_fingerprint(event_type, location, description, expected_duration_hours, modes)
-    existing = session.scalar(select(DisruptionEvent).where(DisruptionEvent.fingerprint == fingerprint))
+    existing = session.scalar(
+        select(DisruptionEvent).where(
+            DisruptionEvent.fingerprint == fingerprint,
+            DisruptionEvent.org_id == org_id,
+        )
+    )
     if existing:
         return existing, True
 
     event = DisruptionEvent(
         event_id=next_id(session, DisruptionEvent, "event_id", "EVT"),
+        org_id=org_id,
         event_type=event_type,
         location=location.strip(),
         description=description.strip(),
@@ -96,7 +104,9 @@ def ingest_disruption(
     return event, False
 
 
-def ingest_scenario(session: Session, scenario_id: str) -> tuple[DisruptionEvent, bool]:
+def ingest_scenario(
+    session: Session, scenario_id: str, *, org_id: str = DEMO_ORG_ID
+) -> tuple[DisruptionEvent, bool]:
     try:
         spec = get_scenario(scenario_id)
     except KeyError as exc:
@@ -109,11 +119,17 @@ def ingest_scenario(session: Session, scenario_id: str) -> tuple[DisruptionEvent
         expected_duration_hours=spec["expected_duration_hours"],
         affected_modes=spec.get("affected_modes") or [],
         source="simulator",
+        org_id=org_id,
     )
 
 
-def process_disruption(session: Session, event_id: str) -> Incident:
-    event = session.get(DisruptionEvent, event_id)
+def process_disruption(
+    session: Session, event_id: str, *, org_id: str | None = None
+) -> Incident:
+    statement = select(DisruptionEvent).where(DisruptionEvent.event_id == event_id)
+    if org_id is not None:
+        statement = statement.where(DisruptionEvent.org_id == org_id)
+    event = session.scalar(statement)
     if event is None:
         raise AppError("NOT_FOUND", f"Disruption {event_id} not found", 404)
 
@@ -134,6 +150,7 @@ def process_disruption(session: Session, event_id: str) -> Incident:
 
     incident = existing or Incident(
         incident_id=next_id(session, Incident, "incident_id", "INC"),
+        org_id=event.org_id,
         event_id=event.event_id,
     )
     incident.severity = result.severity
@@ -197,11 +214,16 @@ def process_disruption(session: Session, event_id: str) -> Incident:
     return incident
 
 
-def process_incident(session: Session, incident_id: str) -> Incident:
-    incident = session.get(Incident, incident_id)
+def process_incident(
+    session: Session, incident_id: str, *, org_id: str | None = None
+) -> Incident:
+    statement = select(Incident).where(Incident.incident_id == incident_id)
+    if org_id is not None:
+        statement = statement.where(Incident.org_id == org_id)
+    incident = session.scalar(statement)
     if incident is None:
         raise AppError("NOT_FOUND", f"Incident {incident_id} not found", 404)
-    return process_disruption(session, incident.event_id)
+    return process_disruption(session, incident.event_id, org_id=incident.org_id)
 
 
 def get_event(session: Session, event_id: str) -> DisruptionEvent:

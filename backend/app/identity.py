@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.errors import AppError
 from app.models import Connector, Organization, User
 from app.models.enums import ConnectorStatus, UserRole
 from app.security import hash_password
@@ -120,5 +121,10 @@ def get_demo_user(session: Session) -> User:
     return user
 
 
-def load_org_policy(session: Session) -> Organization:
-    return ensure_identity(session)
+def load_org_policy(session: Session, org_id: str = DEMO_ORG_ID) -> Organization:
+    if org_id == DEMO_ORG_ID:
+        return ensure_identity(session)
+    org = session.get(Organization, org_id)
+    if org is None:
+        raise AppError("NOT_FOUND", "Organization missing", 404)
+    return org

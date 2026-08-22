@@ -14,6 +14,7 @@ import {
   type Dashboard,
 } from "./api";
 import { LandingPage } from "./LandingPage";
+import { ChatAssistant } from "./ChatAssistant";
 import { relative } from "./lib/format";
 import { COMMAND_EXAMPLES } from "./lib/command";
 import { ApprovalsPage } from "./pages/Approvals";
@@ -282,12 +283,21 @@ function ControlTowerApp({ onLeave }: { onLeave: () => void }) {
         <div className="status-strip">
           <span className="live-dot">AI control tower active</span>
           <span>Network: <strong>Asia → Europe</strong></span>
-          <span>Last synchronized: <strong>{lastSync ? relative(lastSync) : "n/a"}</strong></span>
-          <span>Network health: <strong>{health === null ? "—" : `${health}%`}</strong></span>
-          <span>Events processed: <strong>{dashboard?.events_processed ?? "—"}</strong></span>
+          <span>
+            Last synchronized: <strong>{lastSync ? relative(lastSync) : "n/a"}</strong>
+          </span>
+          <span>
+            Network health: <strong>{health === null ? "—" : `${health}%`}</strong>
+          </span>
+          <span>
+            Events processed: <strong>{dashboard?.events_processed ?? "—"}</strong>
+          </span>
           <span className="demo-chip">Demo environment</span>
         </div>
+
         {toast && <div className={`toast ${toastOk ? "ok" : ""}`}>{toast}</div>}
+
+        <ChatAssistant />
         {selectedId ? (
           <IncidentWorkspace
             id={selectedId}

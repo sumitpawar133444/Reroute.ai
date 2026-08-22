@@ -234,3 +234,14 @@ class LLMPingResponse(BaseModel):
     model: Optional[str] = None
     reply: Optional[str] = None
     error: Optional[str] = None
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=2_000)
+
+
+class ChatResponse(BaseModel):
+    answer: str = Field(max_length=4_000)
+    intent: str
+    record_ids: list[str] = Field(default_factory=list, max_length=25)
+    read_only: bool = True
