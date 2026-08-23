@@ -422,28 +422,44 @@ class SupplyChainState(TypedDict, total=False):
 
 ### 9.2 Graph
 
+Implemented as a LangGraph `StateGraph` in `app/agents/graph.py`, compiled once
+per process and driven by `run_orchestrator`. `process_disruption` routes every
+API and test path through it.
+
 ```text
 START
   → ingest_event
-  → triage_incident
-  → analyze_impact
-  → generate_route_options
-  → validate_constraints
-  → optimize_decision
-  → calculate_business_impact
-  → check_approval_requirement
-       ├─ Auto execute          (approval_required = false)
-       └─ Human approval wait   (interrupt / persist PENDING)
-              ├─ Approved → execute
-              └─ Rejected → re-plan → check_approval_requirement
-  → audit_decision
-  → generate_explanation
-END
+       ├─ already_processed ──────────────────────────────► END   (idempotency guard)
+       └─ continue
+            → analyze_impact              (severity + blast radius)
+            → generate_route_options      (Air / Sea / Rail / Road)
+            → validate_constraints        (hazmat, closed node, capacity, SLA, budget)
+            → optimize_decision           (weighted score, capacity reservation, persist plan)
+            → check_approval_requirement  (HITL gate)
+                 ├─ escalate → await_human_approval ──────► END
+                 └─ execute  → execute_plan ──────────────► END
 ```
 
-LangGraph **interrupt** (or equivalent persisted wait) is used for HITL so the process does not busy-loop.
+The two conditional edges are the product's real decision points: the
+idempotency guard, and the HITL gate (`additional_cost > 50000` or risk
+`HIGH`/`CRITICAL`).
 
-If LangGraph/LLM fails: the **fallback runner** executes the same node functions in order. That satisfies Rule 8.
+**State** — `SupplyChainState` (`app/agents/state.py`) is a `TypedDict`; `visited`
+and `errors` use `operator.add` reducers so each node appends to the run trace.
+The SQLAlchemy session travels in `config["configurable"]["runtime"]`, never in
+graph state, because state is data and the session is a request-scoped resource.
+
+**No checkpointer is attached.** Approval arrives in a later HTTP request, and
+the pending `Approval` row is already the durable source of truth — a graph
+checkpoint would be a competing one. `await_human_approval` is therefore a
+terminal node rather than a LangGraph `interrupt`. Rejection re-planning is
+handled by `reject_incident`, which re-enters the same stage functions with
+exclusion constraints.
+
+If LangGraph is unavailable, `run_disruption_pipeline` (`app/pipeline.py`)
+executes the identical stage functions in the same order. Both paths share one
+implementation, and `test_agent_graph.py` asserts they produce the same
+decision. That satisfies Rule 8.
 
 ### 9.3 Tool catalog
 

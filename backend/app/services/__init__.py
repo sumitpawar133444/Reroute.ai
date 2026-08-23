@@ -9,13 +9,12 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
-from app.auditlog import write_audit
-from app.engines.impact import analyze_impact, mark_at_risk, resolve_affected_modes
+from app.engines.impact import resolve_affected_modes
 from app.errors import AppError
-from app.ids import next_id
 from app.identity import DEMO_ORG_ID
+from app.ids import next_id
 from app.models import DisruptionEvent, Incident
-from app.models.enums import DisruptionStatus, EventType, IncidentStatus
+from app.models.enums import DisruptionStatus, EventType
 from app.scenarios import SCENARIOS, get_scenario
 
 logger = logging.getLogger(__name__)
@@ -44,19 +43,6 @@ def event_fingerprint(
 
 def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
-
-
-def _explanation(event: DisruptionEvent, incident: Incident, reasons: list[str]) -> str:
-    reason_text = "; ".join(reasons) if reasons else "Deterministic triage completed"
-    return (
-        f"Incident {incident.incident_id} classified as {incident.severity}. "
-        f"{event.event_type} at {event.location} for {event.expected_duration_hours:.0f}h. "
-        f"{incident.affected_shipment_count} shipments, {incident.affected_order_count} orders, "
-        f"{incident.affected_customer_count} customers affected. "
-        f"Revenue exposure ${incident.revenue_exposure:,.0f}. "
-        f"SLA at risk: {incident.sla_at_risk}. "
-        f"Why: {reason_text}."
-    )
 
 
 def ingest_disruption(
@@ -126,83 +112,14 @@ def ingest_scenario(
 def process_disruption(
     session: Session, event_id: str, *, org_id: str | None = None
 ) -> Incident:
-    statement = select(DisruptionEvent).where(DisruptionEvent.event_id == event_id)
-    if org_id is not None:
-        statement = statement.where(DisruptionEvent.org_id == org_id)
-    event = session.scalar(statement)
-    if event is None:
-        raise AppError("NOT_FOUND", f"Disruption {event_id} not found", 404)
+    """Run the disruption through the LangGraph orchestrator.
 
-    existing = session.scalar(select(Incident).where(Incident.event_id == event.event_id))
-    if existing and event.status == DisruptionStatus.PROCESSED.value:
-        return existing
+    Imported lazily: `app.agents` depends on `app.pipeline`, and importing it at
+    module scope would create a cycle through this package.
+    """
+    from app.agents import run_orchestrator
 
-    event.status = DisruptionStatus.PROCESSING.value
-    session.flush()
-
-    result = analyze_impact(
-        session,
-        event_type=event.event_type,
-        location=event.location,
-        expected_duration_hours=event.expected_duration_hours,
-        affected_modes=event.affected_modes,
-    )
-
-    incident = existing or Incident(
-        incident_id=next_id(session, Incident, "incident_id", "INC"),
-        org_id=event.org_id,
-        event_id=event.event_id,
-    )
-    incident.severity = result.severity
-    incident.status = IncidentStatus.OPEN.value
-    incident.affected_shipment_count = result.facts.affected_shipments
-    incident.affected_order_count = result.facts.affected_orders
-    incident.affected_customer_count = result.facts.affected_customers
-    incident.revenue_exposure = result.facts.revenue_exposure
-    incident.estimated_logistics_cost_impact = result.facts.estimated_logistics_cost_impact
-    incident.sla_at_risk = result.facts.sla_at_risk
-    incident.impact_snapshot = result.to_snapshot()
-    incident.updated_at = _utcnow()
-    incident.explanation = _explanation(event, incident, result.severity_reasons)
-    event.severity = result.severity
-    if existing is None:
-        incident.event = event
-        session.add(incident)
-    session.flush()
-
-    mark_at_risk(session, result)
-    event.status = DisruptionStatus.PROCESSED.value
-
-    write_audit(
-        session,
-        incident_id=incident.incident_id,
-        action="INCIDENT_RECEIVED",
-        input_summary=f"{event.event_type} at {event.location}",
-        output_summary=event.event_id,
-        agent_node="ingest_event",
-    )
-    write_audit(
-        session,
-        incident_id=incident.incident_id,
-        action="INCIDENT_CLASSIFIED",
-        reason=incident.severity,
-        output_summary="; ".join(result.severity_reasons),
-        agent_node="triage_incident",
-    )
-    write_audit(
-        session,
-        incident_id=incident.incident_id,
-        action="IMPACT_ANALYZED",
-        output_summary=(
-            f"{incident.affected_shipment_count} shipments, "
-            f"revenue ${incident.revenue_exposure:,.0f}, "
-            f"SLA at risk {incident.sla_at_risk}"
-        ),
-        agent_node="analyze_impact",
-    )
-    from app.pipeline import complete_incident_processing
-
-    complete_incident_processing(session, event, incident, incident.impact_snapshot or {})
+    incident = run_orchestrator(session, event_id, org_id=org_id)
     logger.info(
         "disruption_processed",
         extra={
