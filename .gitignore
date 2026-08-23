@@ -25,3 +25,5 @@ Thumbs.db
 *.lock
 .vercel/
 .backup_*
+docs/
+.pnpm-store/

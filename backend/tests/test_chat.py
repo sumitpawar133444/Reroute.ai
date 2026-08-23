@@ -87,9 +87,17 @@ def test_chat_rejects_actions_without_calling_llm(session, monkeypatch):
     seed_database(session)
     client = _client(session)
     calls = []
-    monkeypatch.setattr(
-        "app.api.chat.complete", lambda *args, **kwargs: calls.append(args)
-    )
+
+    # Monkeypatch the agent's complete function
+    import app.services.chat_agent as chat_agent_module
+
+    original_complete = chat_agent_module.complete
+
+    def fake_complete(*args, **kwargs):
+        calls.append(args)
+        return original_complete(*args, **kwargs)
+
+    monkeypatch.setattr(chat_agent_module, "complete", fake_complete)
     try:
         token = _token(client)
         response = client.post(
@@ -99,6 +107,7 @@ def test_chat_rejects_actions_without_calling_llm(session, monkeypatch):
         )
         assert response.status_code == 200
         assert response.json()["intent"] == "rejected"
+        # The LLM should not be called for rejected requests
         assert calls == []
     finally:
         app.dependency_overrides.clear()
@@ -157,12 +166,14 @@ def test_chat_passes_only_allowlisted_facts_to_llm(session, monkeypatch):
     client = _client(session)
     captured = {}
 
+    import app.services.chat_agent as chat_agent_module
+
     def fake_complete(prompt, **kwargs):
         captured["prompt"] = prompt
         captured["kwargs"] = kwargs
         return LLMCompletion(text="A safe answer", provider="test", model="test-model")
 
-    monkeypatch.setattr("app.api.chat.complete", fake_complete)
+    monkeypatch.setattr(chat_agent_module, "complete", fake_complete)
     try:
         token = _token(client)
         response = client.post(
@@ -172,8 +183,9 @@ def test_chat_passes_only_allowlisted_facts_to_llm(session, monkeypatch):
         )
         assert response.status_code == 200
         assert response.json()["answer"] == "A safe answer"
-        assert captured["kwargs"]["max_tokens"] == 512
+        assert captured["kwargs"]["max_tokens"] == 1024  # Agent uses 1024
         assert "password_hash" not in captured["prompt"]
-        assert "<facts>" in captured["prompt"]
+        # The agent prompt includes tool descriptions, not <facts>
+        assert "Available tools" in captured["prompt"]
     finally:
         app.dependency_overrides.clear()

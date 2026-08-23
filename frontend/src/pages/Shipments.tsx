@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import {
   getCustomers,
   getIncidents,
@@ -25,16 +25,33 @@ export function ShipmentsPage({ onOpenIncident }: { onOpenIncident: (id: string)
   const [mode, setMode] = useState("ALL");
   const [search, setSearch] = useState("");
 
+  const loadShipments = useCallback(async () => {
+    try {
+      const params: Record<string, string | number | boolean> = {};
+      if (status !== "ALL") params.status = status;
+      if (origin !== "ALL") params.origin = origin;
+      if (mode !== "ALL") params.transport_mode = mode;
+      const data = await getShipments(params);
+      setRows(data);
+    } catch (err: unknown) {
+      setError((err as Error).message);
+    } finally {
+      setReady(true);
+    }
+  }, [status, origin, mode]);
+
   useEffect(() => {
-    Promise.all([getShipments(), getOrders(), getCustomers(), getIncidents()])
-      .then(([shipments, orderRows, customerRows, incidentRows]) => {
-        setRows(shipments);
+    loadShipments();
+  }, [loadShipments]);
+
+  useEffect(() => {
+    Promise.all([getOrders(), getCustomers(), getIncidents()])
+      .then(([orderRows, customerRows, incidentRows]) => {
         setOrders(orderRows);
         setCustomers(customerRows);
         setIncidents(incidentRows);
       })
-      .catch((err: Error) => setError(err.message))
-      .finally(() => setReady(true));
+      .catch((err: Error) => setError(err.message));
   }, []);
 
   const orderMap = useMemo(() => Object.fromEntries(orders.map((row) => [row.order_id, row])), [orders]);
@@ -44,9 +61,6 @@ export function ShipmentsPage({ onOpenIncident }: { onOpenIncident: (id: string)
   const filtered = rows.filter((row) => {
     const order = orderMap[row.order_id];
     const customer = order ? customerMap[order.customer_id] : undefined;
-    if (status !== "ALL" && row.status !== status) return false;
-    if (origin !== "ALL" && row.origin !== origin) return false;
-    if (mode !== "ALL" && row.transport_mode !== mode) return false;
     const q = search.trim().toLowerCase();
     if (q && ![row.shipment_id, row.order_id, row.destination, customer?.name, row.carrier_id].join(" ").toLowerCase().includes(q)) return false;
     return true;

@@ -166,19 +166,23 @@ def analyze_impact(
     location: str,
     expected_duration_hours: float,
     affected_modes: list[str] | None = None,
+    org_id: str | None = None,
 ) -> ImpactResult:
     modes = resolve_affected_modes(event_type, affected_modes)
+    org_filter = org_id or "ORG-001"
     shipments = list(
         session.scalars(
-            select(Shipment).options(
+            select(Shipment)
+            .options(
                 joinedload(Shipment.route),
                 joinedload(Shipment.order).joinedload(Order.customer),
                 joinedload(Shipment.order).joinedload(Order.product),
                 joinedload(Shipment.carrier),
             )
+            .where(Shipment.org_id == org_filter)
         ).unique()
     )
-    routes = list(session.scalars(select(Route)))
+    routes = list(session.scalars(select(Route).where(Route.org_id == org_filter)))
     routes_by_od: dict[tuple[str, str], list[Route]] = {}
     for route in routes:
         routes_by_od.setdefault((route.origin, route.destination), []).append(route)
@@ -200,14 +204,18 @@ def analyze_impact(
     elif event_type == EventType.SUPPLIER_OUTAGE.value:
         warehouses = [
             row
-            for row in session.scalars(select(Warehouse))
+            for row in session.scalars(select(Warehouse).where(Warehouse.org_id == org_filter))
             if locations_match(row.location, location)
         ]
         warehouse_ids = {row.warehouse_id for row in warehouses}
         inventory_rows = [
             row
-            for row in session.scalars(select(Inventory))
-            if row.warehouse_id in warehouse_ids
+            for row in session.scalars(
+                select(Inventory)
+                .options(joinedload(Inventory.warehouse))
+                .where(Inventory.warehouse_id.in_(warehouse_ids))
+            )
+            if row.warehouse and row.warehouse.org_id == org_filter
         ]
         selected = [
             row

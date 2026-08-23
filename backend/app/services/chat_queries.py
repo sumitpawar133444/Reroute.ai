@@ -101,7 +101,7 @@ class ChatQueryService:
             intent="shipments.list",
             facts=facts,
             record_ids=tuple(row.shipment_id for row in rows),
-            fallback_answer=self._list_answer("shipments", rows),
+            fallback_answer=self._format_shipments_table(rows),
         )
 
     def _shipment(self, shipment_id: str) -> ChatQuery:
@@ -116,7 +116,7 @@ class ChatQueryService:
             facts=facts,
             record_ids=(shipment_id,) if row else (),
             fallback_answer=(
-                self._shipment_answer(row)
+                self._format_shipment_detail(row)
                 if row
                 else "I couldn't find that shipment in your organization's data."
             ),
@@ -137,7 +137,7 @@ class ChatQueryService:
             intent="orders.list",
             facts=facts,
             record_ids=tuple(row.order_id for row in rows),
-            fallback_answer=self._list_answer("orders", rows),
+            fallback_answer=self._format_orders_table(rows),
         )
 
     def _order(self, order_id: str) -> ChatQuery:
@@ -150,7 +150,7 @@ class ChatQueryService:
             facts=facts,
             record_ids=(order_id,) if row else (),
             fallback_answer=(
-                self._order_answer(row)
+                self._format_order_detail(row)
                 if row
                 else "I couldn't find that order in your organization's data."
             ),
@@ -166,7 +166,6 @@ class ChatQueryService:
             .order_by(Incident.created_at.desc())
             .limit(_MAX_ROWS)
         ).all()
-        label = "open incidents" if open_only else "incidents"
         facts = {
             "incidents": [self._incident_fact(row) for row in rows],
             "limited": len(rows) == _MAX_ROWS,
@@ -175,7 +174,7 @@ class ChatQueryService:
             intent="incidents.open" if open_only else "incidents.list",
             facts=facts,
             record_ids=tuple(row.incident_id for row in rows),
-            fallback_answer=self._list_answer(label, rows),
+            fallback_answer=self._format_incidents_table(rows, open_only),
         )
 
     def _incident(self, incident_id: str) -> ChatQuery:
@@ -190,13 +189,13 @@ class ChatQueryService:
             facts=facts,
             record_ids=(incident_id,) if row else (),
             fallback_answer=(
-                self._incident_answer(row)
+                self._format_incident_detail(row)
                 if row
                 else "I couldn't find that incident in your organization's data."
             ),
         )
 
-    def _notifications(self) -> ChatQuery:
+    def _notifications(self, limit: int = _MAX_ROWS) -> ChatQuery:
         rows = self.session.scalars(
             select(Notification)
             .where(
@@ -207,17 +206,17 @@ class ChatQueryService:
                 ),
             )
             .order_by(Notification.created_at.desc())
-            .limit(_MAX_ROWS)
+            .limit(limit)
         ).all()
         facts = {
             "notifications": [self._notification_fact(row) for row in rows],
-            "limited": len(rows) == _MAX_ROWS,
+            "limited": len(rows) == limit,
         }
         return ChatQuery(
             intent="notifications.list",
             facts=facts,
             record_ids=tuple(row.notification_id for row in rows),
-            fallback_answer=self._list_answer("notifications", rows),
+            fallback_answer=self._format_notifications_table(rows),
         )
 
     def _summary(self) -> ChatQuery:
@@ -254,10 +253,7 @@ class ChatQueryService:
             intent="dashboard.summary",
             facts=facts,
             record_ids=(),
-            fallback_answer=(
-                f"Your organization has {count(Order)} orders, {sum(total for _, total in statuses)} shipments, "
-                f"and {facts['open_incidents']} open incidents."
-            ),
+            fallback_answer=self._format_dashboard_summary(facts),
         )
 
     @staticmethod
@@ -314,20 +310,161 @@ class ChatQueryService:
             "read": row.read,
         }
 
+    # --- Markdown formatting helpers ---
+
     @staticmethod
-    def _list_answer(label: str, rows: list[Any]) -> str:
+    def _format_money(value: float) -> str:
+        """Format a number as currency."""
+        return f"${value:,.0f}"
+
+    def _format_shipments_table(self, rows: list[Shipment]) -> str:
         if not rows:
+            return "There are no shipments in your organization's data."
+        lines = [
+            f"Found **{len(rows)} shipment(s)** (showing up to {_MAX_ROWS}):",
+            "",
+            "| Shipment ID | Order ID | Origin → Destination | Current Node | Status | Expected Arrival |",
+            "|-------------|----------|---------------------|--------------|--------|------------------|",
+        ]
+        for row in rows:
+            fact = self._shipment_fact(row)
+            route = f"{fact['origin']} → {fact['destination']}"
+            lines.append(
+                f"| {fact['shipment_id']} | {fact['order_id']} | {route} | "
+                f"{fact['current_node']} | **{fact['status']}** | {fact['expected_arrival_time']} |"
+            )
+        if len(rows) == _MAX_ROWS:
+            lines.append(f"\n_Showing first {_MAX_ROWS} of {len(rows)}+ shipments._")
+        return "\n".join(lines)
+
+    def _format_shipment_detail(self, row: Shipment) -> str:
+        fact = self._shipment_fact(row)
+        return (
+            f"**Shipment {fact['shipment_id']}**\n\n"
+            f"| Field | Value |\n"
+            f"|-------|-------|\n"
+            f"| Order ID | {fact['order_id']} |\n"
+            f"| Route | {fact['origin']} → {fact['destination']} |\n"
+            f"| Current Node | {fact['current_node']} |\n"
+            f"| **Status** | **{fact['status']}** |\n"
+            f"| Expected Arrival | {fact['expected_arrival_time']} |"
+        )
+
+    def _format_orders_table(self, rows: list[Order]) -> str:
+        if not rows:
+            return "There are no orders in your organization's data."
+        lines = [
+            f"Found **{len(rows)} order(s)** (showing up to {_MAX_ROWS}):",
+            "",
+            "| Order ID | Status | Priority | Quantity | Origin → Destination | Required Delivery |",
+            "|----------|--------|----------|----------|---------------------|-------------------|",
+        ]
+        for row in rows:
+            fact = self._order_fact(row)
+            route = f"{fact['origin']} → {fact['destination']}"
+            lines.append(
+                f"| {fact['order_id']} | **{fact['status']}** | **{fact['priority']}** | "
+                f"{fact['quantity']} | {route} | {fact['required_delivery_date']} |"
+            )
+        if len(rows) == _MAX_ROWS:
+            lines.append(f"\n_Showing first {_MAX_ROWS} of {len(rows)}+ orders._")
+        return "\n".join(lines)
+
+    def _format_order_detail(self, row: Order) -> str:
+        fact = self._order_fact(row)
+        return (
+            f"**Order {fact['order_id']}**\n\n"
+            f"| Field | Value |\n"
+            f"|-------|-------|\n"
+            f"| **Status** | **{fact['status']}** |\n"
+            f"| **Priority** | **{fact['priority']}** |\n"
+            f"| Quantity | {fact['quantity']} |\n"
+            f"| Route | {fact['origin']} → {fact['destination']} |\n"
+            f"| Required Delivery | {fact['required_delivery_date']} |"
+        )
+
+    def _format_incidents_table(self, rows: list[Incident], open_only: bool) -> str:
+        if not rows:
+            label = "open incidents" if open_only else "incidents"
             return f"There are no {label} in your organization's data."
-        return f"I found {len(rows)} {label} in your organization's data."
+        lines = [
+            f"Found **{len(rows)} incident(s)** (showing up to {_MAX_ROWS}):",
+            "",
+            "| Incident ID | Severity | Status | Affected Shipments | Affected Orders | SLA at Risk | Revenue Exposure |",
+            "|-------------|----------|--------|-------------------|----------------|-------------|------------------|",
+        ]
+        for row in rows:
+            fact = self._incident_fact(row)
+            sla = "Yes" if fact["sla_at_risk"] else "No"
+            revenue = self._format_money(fact["revenue_exposure"])
+            lines.append(
+                f"| {fact['incident_id']} | **{fact['severity']}** | **{fact['status']}** | "
+                f"{fact['affected_shipments']} | {fact['affected_orders']} | {sla} | {revenue} |"
+            )
+        if len(rows) == _MAX_ROWS:
+            lines.append(f"\n_Showing first {_MAX_ROWS} of {len(rows)}+ incidents._")
+        return "\n".join(lines)
 
-    @staticmethod
-    def _shipment_answer(row: Shipment) -> str:
-        return f"Shipment {row.shipment_id} is {row.status.lower()} from {row.origin} to {row.destination}."
+    def _format_incident_detail(self, row: Incident) -> str:
+        fact = self._incident_fact(row)
+        sla = "Yes" if fact["sla_at_risk"] else "No"
+        revenue = self._format_money(fact["revenue_exposure"])
+        return (
+            f"**Incident {fact['incident_id']}**\n\n"
+            f"| Field | Value |\n"
+            f"|-------|-------|\n"
+            f"| **Severity** | **{fact['severity']}** |\n"
+            f"| **Status** | **{fact['status']}** |\n"
+            f"| Affected Shipments | {fact['affected_shipments']} |\n"
+            f"| Affected Orders | {fact['affected_orders']} |\n"
+            f"| SLA at Risk | {sla} |\n"
+            f"| Revenue Exposure | {revenue} |"
+        )
 
-    @staticmethod
-    def _order_answer(row: Order) -> str:
-        return f"Order {row.order_id} is {row.status.lower()} with priority {row.priority.lower()}."
+    def _format_notifications_table(self, rows: list[Notification], limit: int = _MAX_ROWS) -> str:
+        if not rows:
+            return "There are no notifications in your organization's data."
+        lines = [
+            f"Found **{len(rows)} notification(s)** (showing up to {limit}):",
+            "",
+            "| Notification ID | Kind | Title | Read | Preview |",
+            "|-----------------|------|-------|------|---------|",
+        ]
+        for row in rows:
+            fact = self._notification_fact(row)
+            read = "✓" if fact["read"] else "✗"
+            preview = fact["body"][:80] + ("…" if len(fact["body"]) > 80 else "")
+            lines.append(
+                f"| {fact['notification_id']} | {fact['kind']} | {fact['title']} | {read} | {preview} |"
+            )
+        if len(rows) == limit:
+            lines.append(f"\n_Showing first {limit} of {len(rows)}+ notifications._")
+        return "\n".join(lines)
 
-    @staticmethod
-    def _incident_answer(row: Incident) -> str:
-        return f"Incident {row.incident_id} is {row.status.lower()} with {row.severity.lower()} severity."
+    def _format_dashboard_summary(self, facts: dict[str, Any]) -> str:
+        org_id = facts.get("organization_id", "Unknown")
+        shipments = facts.get("shipments", {})
+        total_shipments = sum(shipments.values()) if shipments else 0
+        orders = facts.get("orders", 0)
+        open_incidents = facts.get("open_incidents", 0)
+        notifications = facts.get("notifications", 0)
+
+        lines = [
+            f"**Dashboard Summary — Organization {org_id}**",
+            "",
+            "| Metric | Value |",
+            "|--------|-------|",
+            f"| **Total Shipments** | {total_shipments} |",
+            f"| **Total Orders** | {orders} |",
+            f"| **Open Incidents** | {open_incidents} |",
+            f"| **Notifications** | {notifications} |",
+        ]
+        if shipments:
+            lines.append("")
+            lines.append("**Shipment Status Breakdown:**")
+            lines.append("")
+            lines.append("| Status | Count |")
+            lines.append("|--------|-------|")
+            for status, count in sorted(shipments.items(), key=lambda x: -x[1]):
+                lines.append(f"| {status} | {count} |")
+        return "\n".join(lines)

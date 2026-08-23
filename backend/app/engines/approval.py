@@ -34,6 +34,7 @@ def requires_approval(
     additional_cost: float,
     risk_level: str,
     threshold: float | None = None,
+    org_id: str | None = None,  # Accepted for API consistency; not used in logic
 ) -> ApprovalDecision:
     limit = settings.approval_cost_threshold if threshold is None else threshold
     reasons: list[str] = []

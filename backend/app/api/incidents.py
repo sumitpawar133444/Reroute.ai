@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
@@ -17,19 +17,46 @@ router = APIRouter(
     dependencies=[Depends(get_current_user)],
 )
 
+MAX_LIMIT = 100
+DEFAULT_LIMIT = 25
+
+
+def _apply_pagination(query, limit: int, offset: int):
+    return query.limit(min(limit, MAX_LIMIT)).offset(offset)
+
+
+def _apply_sort(query, model, sort_by: str, sort_desc: bool):
+    if not sort_by:
+        return query
+    col = getattr(model, sort_by, None)
+    if col is not None:
+        query = query.order_by(col.desc() if sort_desc else col.asc())
+    return query
+
 
 @router.get("", response_model=list[IncidentSchema])
 def list_incidents(
-    user: User = Depends(get_current_user), db: Session = Depends(get_db)
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
+    offset: int = Query(0, ge=0),
+    sort_by: str = Query("created_at"),
+    sort_desc: bool = Query(True),
+    status: str | None = Query(None),
+    severity: str | None = Query(None),
 ) -> list[IncidentSchema]:
-    rows = list(
-        db.scalars(
-            select(Incident)
-            .where(Incident.org_id == user.org_id)
-            .options(joinedload(Incident.event))
-            .order_by(Incident.created_at.desc())
-        ).unique()
+    query = (
+        select(Incident)
+        .where(Incident.org_id == user.org_id)
+        .options(joinedload(Incident.event))
     )
+    if status:
+        query = query.where(Incident.status == status)
+    if severity:
+        query = query.where(Incident.severity == severity)
+    query = _apply_sort(query, Incident, sort_by, sort_desc)
+    query = _apply_pagination(query, limit, offset)
+    rows = list(db.scalars(query).unique())
     return [incident_schema(row) for row in rows]
 
 

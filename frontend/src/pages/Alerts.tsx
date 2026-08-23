@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { getNotifications, markNotificationRead, type AppNotification } from "../api";
 import { relative, when } from "../lib/format";
 import { Badge, EmptyState, ErrorState, Skeleton } from "../ui/primitives";
@@ -14,21 +14,26 @@ export function AlertsPage({
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [unreadOnly, setUnreadOnly] = useState(false);
 
-  const load = () => {
-    getNotifications()
-      .then((list) => {
-        setRows(list);
+  const load = useCallback(async () => {
+    try {
+      const list = await getNotifications({ unread_only: unreadOnly });
+      setRows(list);
+      if (!unreadOnly) {
         onUnreadChange(list.filter((row) => !row.read).length);
-        setError("");
-      })
-      .catch((err: Error) => setError(err.message))
-      .finally(() => setReady(true));
-  };
+      }
+      setError("");
+    } catch (err: unknown) {
+      setError((err as Error).message);
+    } finally {
+      setReady(true);
+    }
+  }, [unreadOnly, onUnreadChange]);
 
   useEffect(() => {
     load();
-  }, []);
+  }, [load]);
 
   const unread = rows.filter((row) => !row.read);
 
@@ -74,11 +79,21 @@ export function AlertsPage({
           <h1>Alerts</h1>
           <p className="sub">Incident, approval, and connector notices for this organization. Unread items stay in the header count.</p>
         </div>
-        {unread.length > 0 && (
-          <button className="btn ghost" type="button" disabled={busy} onClick={markAll}>
-            Mark {unread.length} read
-          </button>
-        )}
+        <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+          <label style={{ display: "flex", alignItems: "center", gap: "4px", cursor: "pointer" }}>
+            <input
+              type="checkbox"
+              checked={unreadOnly}
+              onChange={(e) => setUnreadOnly(e.target.checked)}
+            />
+            <span>Unread only</span>
+          </label>
+          {unread.length > 0 && !unreadOnly && (
+            <button className="btn ghost" type="button" disabled={busy} onClick={markAll}>
+              Mark {unread.length} read
+            </button>
+          )}
+        </div>
       </div>
       {error && <ErrorState title="Alert update failed" reason={error} onRetry={load} />}
       {!rows.length && (

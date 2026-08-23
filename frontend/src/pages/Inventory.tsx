@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import {
   getIncidents,
   getIncident,
@@ -21,11 +21,30 @@ export function InventoryPage() {
   const [plan, setPlan] = useState<IncidentDetail["inventory_plan"]>(null);
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
+  const [warehouseFilter, setWarehouseFilter] = useState<string>("ALL");
+  const [productFilter, setProductFilter] = useState<string>("ALL");
+
+  const loadInventory = useCallback(async () => {
+    try {
+      const params: Record<string, string | number | boolean> = {};
+      if (warehouseFilter !== "ALL") params.warehouse_id = warehouseFilter;
+      if (productFilter !== "ALL") params.product_id = productFilter;
+      const data = await getInventory(params);
+      setRows(data);
+    } catch (err: unknown) {
+      setError((err as Error).message);
+    } finally {
+      setReady(true);
+    }
+  }, [warehouseFilter, productFilter]);
 
   useEffect(() => {
-    Promise.all([getInventory(), getWarehouses(), getProducts(), getIncidents()])
-      .then(async ([inventory, wh, prd, incidents]) => {
-        setRows(inventory);
+    loadInventory();
+  }, [loadInventory]);
+
+  useEffect(() => {
+    Promise.all([getWarehouses(), getProducts(), getIncidents()])
+      .then(async ([wh, prd, incidents]) => {
         setWarehouses(wh);
         setProducts(prd);
         const withPlan = incidents.find((row: Incident) => row.event_type === "SUPPLIER_OUTAGE");
@@ -34,8 +53,7 @@ export function InventoryPage() {
           setPlan(detail.inventory_plan);
         }
       })
-      .catch((err: Error) => setError(err.message))
-      .finally(() => setReady(true));
+      .catch((err: Error) => setError(err.message));
   }, []);
 
   const productMap = useMemo(() => Object.fromEntries(products.map((row) => [row.product_id, row])), [products]);
@@ -62,6 +80,24 @@ export function InventoryPage() {
         <div>
           <h1>Inventory</h1>
           <p className="sub">Warehouse positions from the catalog. Reallocation cards appear only when a supplier-outage incident produced a plan.</p>
+        </div>
+        <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+          <select
+            value={warehouseFilter}
+            onChange={(e) => setWarehouseFilter(e.target.value)}
+            style={{ minWidth: "200px" }}
+          >
+            <option value="ALL">All warehouses</option>
+            {warehouses.map((w) => <option key={w.warehouse_id} value={w.warehouse_id}>{w.name}</option>)}
+          </select>
+          <select
+            value={productFilter}
+            onChange={(e) => setProductFilter(e.target.value)}
+            style={{ minWidth: "200px" }}
+          >
+            <option value="ALL">All products</option>
+            {products.map((p) => <option key={p.product_id} value={p.product_id}>{p.name}</option>)}
+          </select>
         </div>
       </div>
       <div className="kpis">

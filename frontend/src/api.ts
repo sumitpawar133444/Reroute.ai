@@ -44,7 +44,17 @@ export const getHealth = () => api<Health>("/health");
 export const getReady = () => api<{ status: string }>("/ready");
 export const getLlmStatus = () => api<LlmStatus>("/api/llm/status");
 export const getDashboard = () => api<Dashboard>("/api/dashboard");
-export const getIncidents = () => api<Incident[]>("/api/incidents");
+export const getIncidents = (params?: { limit?: number; offset?: number; sort_by?: string; sort_desc?: boolean; status?: string; severity?: string }) => {
+  const query = new URLSearchParams();
+  if (params?.limit) query.set("limit", String(params.limit));
+  if (params?.offset) query.set("offset", String(params.offset));
+  if (params?.sort_by) query.set("sort_by", params.sort_by);
+  if (params?.sort_desc !== undefined) query.set("sort_desc", String(params.sort_desc));
+  if (params?.status) query.set("status", params.status);
+  if (params?.severity) query.set("severity", params.severity);
+  const suffix = query.toString() ? `?${query.toString()}` : "";
+  return api<Incident[]>(`/api/incidents${suffix}`);
+};
 export const getIncident = (id: string) => api<IncidentDetail>(`/api/incidents/${id}`);
 export const getApprovals = () => api<Approval[]>("/api/approvals");
 export const getScenarios = () => api<Scenario[]>("/api/simulation/scenarios");
@@ -56,21 +66,104 @@ export const reject = (id: string) =>
   api<IncidentDetail>(`/api/approvals/${id}/reject`, { method: "POST" });
 export const getNetwork = () => api<NetworkSnapshot>("/api/network");
 export const getConnectors = () => api<Connector[]>("/api/connectors");
-export const getNotifications = () => api<AppNotification[]>("/api/notifications");
+export const getNotifications = (params?: { limit?: number; offset?: number; unread_only?: boolean }) => {
+  const query = new URLSearchParams();
+  if (params?.limit) query.set("limit", String(params.limit));
+  if (params?.offset) query.set("offset", String(params.offset));
+  if (params?.unread_only) query.set("unread_only", String(params.unread_only));
+  const suffix = query.toString() ? `?${query.toString()}` : "";
+  return api<AppNotification[]>(`/api/notifications${suffix}`);
+};
 export const markNotificationRead = (id: string) =>
   api<AppNotification>(`/api/notifications/${id}/read`, { method: "POST" });
 export const getOrgPolicy = () => api<OrgPolicy>("/api/org/policy");
 export const patchOrgPolicy = (payload: Partial<OrgPolicy>) =>
   api<OrgPolicy>("/api/org/policy", { method: "PATCH", body: JSON.stringify(payload) });
-export const getShipments = () => api<ShipmentRecord[]>("/api/shipments");
+export const getShipments = (params?: { limit?: number; offset?: number; sort_by?: string; sort_desc?: boolean; status?: string; origin?: string; destination?: string }) => {
+  const query = new URLSearchParams();
+  if (params?.limit) query.set("limit", String(params.limit));
+  if (params?.offset) query.set("offset", String(params.offset));
+  if (params?.sort_by) query.set("sort_by", params.sort_by);
+  if (params?.sort_desc !== undefined) query.set("sort_desc", String(params.sort_desc));
+  if (params?.status) query.set("status", params.status);
+  if (params?.origin) query.set("origin", params.origin);
+  if (params?.destination) query.set("destination", params.destination);
+  const suffix = query.toString() ? `?${query.toString()}` : "";
+  return api<ShipmentRecord[]>(`/api/shipments${suffix}`);
+};
 export const getShipment = (id: string) => api<ShipmentRecord>(`/api/shipments/${id}`);
-export const getOrders = () => api<OrderRecord[]>("/api/orders");
-export const getInventory = () => api<InventoryRecord[]>("/api/inventory");
-export const getRoutes = () => api<RouteRecord[]>("/api/routes");
-export const getDecisions = () => api<DecisionRecord[]>("/api/decisions");
-export const getWarehouses = () => api<WarehouseRecord[]>("/api/warehouses");
-export const getCustomers = () => api<CustomerRecord[]>("/api/customers");
-export const getProducts = () => api<ProductRecord[]>("/api/products");
+export const getOrders = (params?: { limit?: number; offset?: number; sort_by?: string; sort_desc?: boolean; status?: string; priority?: string }) => {
+  const query = new URLSearchParams();
+  if (params?.limit) query.set("limit", String(params.limit));
+  if (params?.offset) query.set("offset", String(params.offset));
+  if (params?.sort_by) query.set("sort_by", params.sort_by);
+  if (params?.sort_desc !== undefined) query.set("sort_desc", String(params.sort_desc));
+  if (params?.status) query.set("status", params.status);
+  if (params?.priority) query.set("priority", params.priority);
+  const suffix = query.toString() ? `?${query.toString()}` : "";
+  return api<OrderRecord[]>(`/api/orders${suffix}`);
+};
+export const getInventory = (params?: { limit?: number; offset?: number; sort_by?: string; sort_desc?: boolean; warehouse_id?: string; product_id?: string }) => {
+  const query = new URLSearchParams();
+  if (params?.limit) query.set("limit", String(params.limit));
+  if (params?.offset) query.set("offset", String(params.offset));
+  if (params?.sort_by) query.set("sort_by", params.sort_by);
+  if (params?.sort_desc !== undefined) query.set("sort_desc", String(params.sort_desc));
+  if (params?.warehouse_id) query.set("warehouse_id", params.warehouse_id);
+  if (params?.product_id) query.set("product_id", params.product_id);
+  const suffix = query.toString() ? `?${query.toString()}` : "";
+  return api<InventoryRecord[]>(`/api/inventory${suffix}`);
+};
+export const getRoutes = (params?: { limit?: number; offset?: number; sort_by?: string; sort_desc?: boolean; origin?: string; destination?: string }) => {
+  const query = new URLSearchParams();
+  if (params?.limit) query.set("limit", String(params.limit));
+  if (params?.offset) query.set("offset", String(params.offset));
+  if (params?.sort_by) query.set("sort_by", params.sort_by);
+  if (params?.sort_desc !== undefined) query.set("sort_desc", String(params.sort_desc));
+  if (params?.origin) query.set("origin", params.origin);
+  if (params?.destination) query.set("destination", params.destination);
+  const suffix = query.toString() ? `?${query.toString()}` : "";
+  return api<RouteRecord[]>(`/api/routes${suffix}`);
+};
+export const getDecisions = (params?: { limit?: number; offset?: number; sort_by?: string; sort_desc?: boolean; incident_id?: string }) => {
+  const query = new URLSearchParams();
+  if (params?.limit) query.set("limit", String(params.limit));
+  if (params?.offset) query.set("offset", String(params.offset));
+  if (params?.sort_by) query.set("sort_by", params.sort_by);
+  if (params?.sort_desc !== undefined) query.set("sort_desc", String(params.sort_desc));
+  if (params?.incident_id) query.set("incident_id", params.incident_id);
+  const suffix = query.toString() ? `?${query.toString()}` : "";
+  return api<DecisionRecord[]>(`/api/decisions${suffix}`);
+};
+export const getWarehouses = (params?: { limit?: number; offset?: number; sort_by?: string; sort_desc?: boolean }) => {
+  const query = new URLSearchParams();
+  if (params?.limit) query.set("limit", String(params.limit));
+  if (params?.offset) query.set("offset", String(params.offset));
+  if (params?.sort_by) query.set("sort_by", params.sort_by);
+  if (params?.sort_desc !== undefined) query.set("sort_desc", String(params.sort_desc));
+  const suffix = query.toString() ? `?${query.toString()}` : "";
+  return api<WarehouseRecord[]>(`/api/warehouses${suffix}`);
+};
+export const getCustomers = (params?: { limit?: number; offset?: number; sort_by?: string; sort_desc?: boolean; priority?: string }) => {
+  const query = new URLSearchParams();
+  if (params?.limit) query.set("limit", String(params.limit));
+  if (params?.offset) query.set("offset", String(params.offset));
+  if (params?.sort_by) query.set("sort_by", params.sort_by);
+  if (params?.sort_desc !== undefined) query.set("sort_desc", String(params.sort_desc));
+  if (params?.priority) query.set("priority", params.priority);
+  const suffix = query.toString() ? `?${query.toString()}` : "";
+  return api<CustomerRecord[]>(`/api/customers${suffix}`);
+};
+export const getProducts = (params?: { limit?: number; offset?: number; sort_by?: string; sort_desc?: boolean; category?: string }) => {
+  const query = new URLSearchParams();
+  if (params?.limit) query.set("limit", String(params.limit));
+  if (params?.offset) query.set("offset", String(params.offset));
+  if (params?.sort_by) query.set("sort_by", params.sort_by);
+  if (params?.sort_desc !== undefined) query.set("sort_desc", String(params.sort_desc));
+  if (params?.category) query.set("category", params.category);
+  const suffix = query.toString() ? `?${query.toString()}` : "";
+  return api<ProductRecord[]>(`/api/products${suffix}`);
+};
 export const getAudit = (params?: { incident_id?: string; actor?: string; action?: string; tool?: string }) => {
   const query = new URLSearchParams();
   if (params?.incident_id) query.set("incident_id", params.incident_id);

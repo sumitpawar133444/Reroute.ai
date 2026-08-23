@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import { getIncidents, type Incident } from "../api";
 import { money, relative, titleCase } from "../lib/format";
 import { aiStatus } from "../lib/status";
@@ -16,12 +16,23 @@ export function IncidentsPage({ onOpen }: { onOpen: (id: string) => void }) {
   const [slaOnly, setSlaOnly] = useState(false);
   const [minRevenue, setMinRevenue] = useState("");
 
+  const loadIncidents = useCallback(async () => {
+    try {
+      const params: Record<string, string | number | boolean> = {};
+      if (status !== "ALL") params.status = status;
+      if (severity !== "ALL") params.severity = severity;
+      const data = await getIncidents(params);
+      setRows(data);
+    } catch (err: unknown) {
+      setError((err as Error).message);
+    } finally {
+      setReady(true);
+    }
+  }, [status, severity]);
+
   useEffect(() => {
-    getIncidents()
-      .then(setRows)
-      .catch((err: Error) => setError(err.message))
-      .finally(() => setReady(true));
-  }, []);
+    loadIncidents();
+  }, [loadIncidents]);
 
   const locations = useMemo(() => [...new Set(rows.map((row) => row.location).filter(Boolean))] as string[], [rows]);
   const types = useMemo(() => [...new Set(rows.map((row) => row.event_type).filter(Boolean))] as string[], [rows]);
@@ -29,8 +40,6 @@ export function IncidentsPage({ onOpen }: { onOpen: (id: string) => void }) {
   const filtered = rows.filter((row) => {
     const q = search.trim().toLowerCase();
     if (q && ![row.incident_id, row.location, row.event_type, row.status, row.severity].join(" ").toLowerCase().includes(q)) return false;
-    if (severity !== "ALL" && row.severity !== severity) return false;
-    if (status !== "ALL" && row.status !== status) return false;
     if (location !== "ALL" && row.location !== location) return false;
     if (eventType !== "ALL" && row.event_type !== eventType) return false;
     if (slaOnly && row.sla_at_risk <= 0) return false;

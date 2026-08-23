@@ -92,9 +92,13 @@ def allocate_inventory(
     *,
     disrupted_location: str,
     allow_safety_stock_breach: bool | None = None,
+    org_id: str | None = None,
 ) -> InventoryPlan:
     allow = settings.allow_safety_stock_breach if allow_safety_stock_breach is None else allow_safety_stock_breach
-    warehouses = list(session.scalars(select(Warehouse)))
+    query = select(Warehouse)
+    if org_id:
+        query = query.where(Warehouse.org_id == org_id)
+    warehouses = list(session.scalars(query))
     disrupted = [row for row in warehouses if locations_match(row.location, disrupted_location)]
     disrupted_ids = {row.warehouse_id for row in disrupted}
     if not disrupted:
@@ -102,7 +106,10 @@ def allocate_inventory(
 
     orders = list(
         session.scalars(
-            select(Order).options(joinedload(Order.product)).where(Order.status.in_(OPEN_DEMAND))
+            select(Order)
+            .options(joinedload(Order.product))
+            .where(Order.status.in_(OPEN_DEMAND))
+            .where(Order.org_id == (org_id or "ORG-001"))
         ).unique()
     )
     demand: dict[str, int] = {}
@@ -113,11 +120,17 @@ def allocate_inventory(
         demand[order.product_id] = demand.get(order.product_id, 0) + order.quantity
         names[order.product_id] = order.product.name if order.product else order.product_id
 
-    inventory = list(session.scalars(select(Inventory).options(joinedload(Inventory.warehouse), joinedload(Inventory.product))))
+    inventory = list(session.scalars(
+        select(Inventory)
+        .options(joinedload(Inventory.warehouse), joinedload(Inventory.product))
+        .where(Inventory.warehouse_id.not_in(disrupted_ids))
+    ))
+    # Filter inventory by org_id via warehouse relationship
+    if org_id:
+        inventory = [row for row in inventory if row.warehouse and row.warehouse.org_id == org_id]
+
     by_product: dict[str, list[Inventory]] = {}
     for row in inventory:
-        if row.warehouse_id in disrupted_ids:
-            continue
         by_product.setdefault(row.product_id, []).append(row)
 
     products: list[ProductAllocation] = []
