@@ -3,10 +3,10 @@
   "name": "61da92d6c9da4b448dc1",
   "position": {
     "x": 16.656254043363337,
-    "y": 16.656254043363337,
+    "y": 0,
     "z": 16000,
-    "height": 51.482967043123047,
-    "width": 938.807046080479,
+    "height": 68.139221086486387,
+    "width": 941.83545590654512,
     "tabOrder": 0
   },
   "visual": {
@@ -24,7 +24,7 @@
                       "fontWeight": "bold",
                       "fontFamily": "Segoe UI Semibold",
                       "fontSize": "18pt",
-                      "color": "#e8eef3"
+                      "color": "#193236"
                     }
                   }
                 ]
@@ -36,7 +36,7 @@
                     "textStyle": {
                       "fontFamily": "Segoe UI",
                       "fontSize": "10pt",
-                      "color": "#8d9bab"
+                      "color": "#607579"
                     }
                   }
                 ]
@@ -82,7 +82,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#0C1116'"
+                      "Value": "'#F3F7F5'"
                     }
                   }
                 }
@@ -113,7 +113,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#273542'"
+                      "Value": "'#CBD9D5'"
                     }
                   }
                 }

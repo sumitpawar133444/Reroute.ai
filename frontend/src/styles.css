@@ -16,6 +16,10 @@
   --medium: #c9a15b;
   --low: #4ea37a;
   --shadow: 0 1px 0 rgba(255, 255, 255, 0.03);
+  /* Power BI publishes one theme, and that report is light. Keep the embed
+     backdrop on the report's canvas colour in both app themes so there is no
+     dark frame around a light report. */
+  --report-canvas: #f3f7f5;
   --radius: 10px;
   --font: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, monospace;
@@ -303,14 +307,14 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: #0c1116;
+  background: var(--report-canvas);
 }
 .analytics-frame iframe {
   display: block;
   width: 100%;
   height: 100%;
   border: 0;
-  background: #0c1116;
+  background: var(--report-canvas);
 }
 .sub { color: var(--muted); margin: 6px 0 0; font-size: 13px; line-height: 1.45; }
 .eyebrow {
@@ -628,8 +632,6 @@ input, select, textarea {
 .login-shell { position: relative; }
 .login-theme-controls { position: fixed; top: 18px; right: 18px; z-index: 2; }
 
-:root[data-theme="light"] .analytics-frame,
-:root[data-theme="light"] .analytics-frame iframe,
 :root[data-theme="light"] .network-map { background: var(--bg); }
 :root[data-theme="light"] .priority-card { border-color: #e4b6bd; background: #fff8f8; }
 :root[data-theme="light"] .explain { color: var(--text); }

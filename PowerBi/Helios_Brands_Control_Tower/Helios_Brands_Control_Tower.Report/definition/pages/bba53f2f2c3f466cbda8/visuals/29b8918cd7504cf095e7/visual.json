@@ -2,11 +2,11 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.12.0/schema.json",
   "name": "29b8918cd7504cf095e7",
   "position": {
-    "x": 588.03199999999993,
-    "y": 79.992,
+    "x": 589.02571116984893,
+    "y": 63.596606347387294,
     "z": 1000,
-    "height": 56.016,
-    "width": 220.03199999999998,
+    "height": 80.252860390750627,
+    "width": 219.55971238978944,
     "tabOrder": 5000
   },
   "visual": {
@@ -63,7 +63,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#8D9BAB'"
+                      "Value": "'#607579'"
                     }
                   }
                 }
@@ -74,7 +74,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#141C24'"
+                      "Value": "'#FFFFFF'"
                     }
                   }
                 }
@@ -98,7 +98,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#E8EEF3'"
+                      "Value": "'#193236'"
                     }
                   }
                 }
@@ -109,7 +109,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#10171E'"
+                      "Value": "'#EDF3F1'"
                     }
                   }
                 }
@@ -182,7 +182,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#C9D4CE'"
+                      "Value": "'#286056'"
                     }
                   }
                 }
@@ -213,7 +213,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#141C24'"
+                      "Value": "'#FFFFFF'"
                     }
                   }
                 }
@@ -278,7 +278,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#273542'"
+                      "Value": "'#CBD9D5'"
                     }
                   }
                 }

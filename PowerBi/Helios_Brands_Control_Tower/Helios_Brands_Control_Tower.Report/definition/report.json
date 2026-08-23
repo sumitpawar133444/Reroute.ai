@@ -11,7 +11,7 @@
       "type": "SharedResources"
     },
     "customTheme": {
-      "name": "ReRouteControlTowerDark-8f3c1e2a9b4d47c6.json",
+      "name": "ReRouteControlTowerLight-5c2a9f7e1d3b46a8.json",
       "reportVersionAtImport": {
         "visual": "2.12.0",
         "report": "3.4.0",
@@ -65,8 +65,8 @@
       "type": "RegisteredResources",
       "items": [
         {
-          "name": "ReRouteControlTowerDark-8f3c1e2a9b4d47c6.json",
-          "path": "ReRouteControlTowerDark-8f3c1e2a9b4d47c6.json",
+          "name": "ReRouteControlTowerLight-5c2a9f7e1d3b46a8.json",
+          "path": "ReRouteControlTowerLight-5c2a9f7e1d3b46a8.json",
           "type": "CustomTheme"
         }
       ]
@@ -108,15 +108,15 @@
     },
     {
       "name": "pbipInMins.headerBackground",
-      "value": "rgb(20, 28, 36)"
+      "value": "rgb(255, 255, 255)"
     },
     {
       "name": "pbipInMins.headerTextColor",
-      "value": "rgb(232, 238, 243)"
+      "value": "rgb(25, 50, 54)"
     },
     {
       "name": "pbipInMins.canvasBackgroundColor",
-      "value": "#141C24"
+      "value": "#FFFFFF"
     },
     {
       "name": "pbipInMins.canvasBackgroundTransparency",
