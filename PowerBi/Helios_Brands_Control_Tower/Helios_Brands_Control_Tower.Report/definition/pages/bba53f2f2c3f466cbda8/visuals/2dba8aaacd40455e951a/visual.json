@@ -2,8 +2,8 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.12.0/schema.json",
   "name": "2dba8aaacd40455e951a",
   "position": {
-    "x": 16,
-    "y": 15.984,
+    "x": 16.656254043363337,
+    "y": 0,
     "z": 8000,
     "height": 51.984,
     "width": 512,
@@ -21,10 +21,10 @@
                   {
                     "value": "Network & Flow",
                     "textStyle": {
-                      "fontSize": "18pt",
                       "fontWeight": "bold",
                       "fontFamily": "Segoe UI Semibold",
-                      "color": "#E8EEF3"
+                      "fontSize": "18pt",
+                      "color": "#193236"
                     }
                   }
                 ]
@@ -34,10 +34,9 @@
                   {
                     "value": "Physical movement of goods · Route performance & bottleneck analysis",
                     "textStyle": {
-                      "fontSize": "10pt",
-                      "fontWeight": "normal",
                       "fontFamily": "Segoe UI",
-                      "color": "#8D9BAB"
+                      "fontSize": "10pt",
+                      "color": "#607579"
                     }
                   }
                 ]
@@ -83,7 +82,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#0C1116'"
+                      "Value": "'#F3F7F5'"
                     }
                   }
                 }
@@ -114,7 +113,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#273542'"
+                      "Value": "'#CBD9D5'"
                     }
                   }
                 }
