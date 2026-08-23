@@ -1151,11 +1151,31 @@ textarea {
 
 .network-map {
   position: relative;
-  height: 420px;
-  border: 1px solid var(--line);
+  height: 520px;
   border-radius: 12px;
-  background: #0e161d;
   overflow: hidden;
+}
+
+/* Pulse ring animation for disrupted/elevated nodes */
+@keyframes pulse-ring {
+  0%   { transform: scale(0.6); opacity: 0.6; }
+  70%  { transform: scale(1.8); opacity: 0; }
+  100% { transform: scale(1.8); opacity: 0; }
+}
+
+/* Override Leaflet tooltip for dark theme */
+.leaflet-custom-tooltip {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+.leaflet-custom-tooltip::before {
+  display: none !important;
+}
+.leaflet-tooltip.leaflet-custom-tooltip {
+  background: transparent;
+  border: none;
 }
 
 .network-link {
